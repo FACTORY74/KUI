@@ -1,0 +1,12 @@
+{
+  "name":        "kui",
+  "version":     "0.1.0",
+  "private":     true,
+  "type":        "module",
+  "description": "Kore-inspired shared UI foundation and declarative showcase",
+  "scripts": {
+    "start": "python -m http.server 4173",
+    "check": "python tools/check.py",
+    "test":  "python tools/browser-check.py"
+  }
+}

@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="UTF-8">
+    <title>KUI smoke test</title>
+    <link rel="stylesheet" href="../src/kui.css">
+  </head>
+  <body>
+    <div id="test-result">RUNNING</div>
+    <main id="test-root"></main>
+    <script type="module">
+      import { createKuiWorkspace, validateDefinition } from "../src/kui.js";
+
+      const page = {
+        type: "page",
+        id:   "smoke",
+        title:"Smoke test",
+        children: [
+          {
+            type:         "monthCalendar",
+            selectedDate: "2026-12-04",
+            onSelect:     "date.select",
+            events:       [{ date: "2026-12-04" }]
+          },
+          {
+            type:     "fileExplorer",
+            items:    [
+              { label: "src", children: [{ label: "kui.js" }] },
+              { label: "assets", expanded: false, children: [{ label: "icons" }] }
+            ],
+            onSelect: "file.select"
+          },
+          {
+            type:    "splitView",
+            panes: [
+              { label: "Left",  size: 30, content: { type: "panel", title: "Left pane" } },
+              { label: "Right", size: 70, content: { type: "panel", title: "Right pane" } }
+            ]
+          },
+          {
+            type:     "row",
+            columns: 2,
+            children: [
+              { type: "metric", label: "One", value: 1 },
+              { type: "metric", label: "Two", value: 2 }
+            ]
+          },
+          {
+            type: "barChart",
+            data: [{ label: "One", value: 2 }, { label: "Two", value: 4 }]
+          },
+          {
+            type:     "stackedBarChart",
+            segments: [{ label: "Done" }, { label: "Open" }],
+            data:     [{ label: "One", values: [2, 1] }, { label: "Two", values: [3, 2] }]
+          },
+          {
+            type:          "lineChart",
+            labels:        ["One", "Two"],
+            areaMode:      "individual",
+            showDropLines: true,
+            series: [
+              { label: "First",  values: [2, 3] },
+              { label: "Second", values: [1, 2] }
+            ]
+          },
+          {
+            type:     "lineChart",
+            labels:   ["One", "Two"],
+            areaMode: "stacked",
+            series: [
+              { label: "First",  values: [2, 3] },
+              { label: "Second", values: [1, 2] }
+            ]
+          },
+          {
+            type:    "button",
+            label:   "Confirm",
+            action:  "dialog.accept",
+            confirm: { title: "Confirm action", message: "Continue?" }
+          }
+        ]
+      };
+
+      const errors = validateDefinition({
+        ...page,
+        children: [{ type: "donutChart", data: [{ label: "One", value: 1, color: "red" }] }]
+      });
+      const invalidArea = validateDefinition({ ...page, children: [{
+        type: "lineChart", labels: ["One", "Two"], series: [{ label: "A", values: [1, 2] }], areaMode: "custom"
+      }] });
+      const invalidStack = validateDefinition({ ...page, children: [{
+        type: "lineChart", labels: ["One", "Two"], series: [{ label: "A", values: [-1, 2] }], areaMode: "stacked"
+      }] });
+      const selected = [];
+      let accepted = false;
+      const actions = {
+        "date.select":   ({ date }) => selected.push(date),
+        "file.select":   ({ item }) => selected.push(item.label),
+        "dialog.accept": () => { accepted = true; }
+      };
+
+      try {
+        if (!errors.some((error) => error.includes(".color"))) throw new Error("Style override was accepted.");
+        if (!invalidArea.some((error) => error.includes(".areaMode"))) throw new Error("Unknown area mode was accepted.");
+        if (!invalidStack.some((error) => error.includes("non-negative"))) throw new Error("Negative stacked values were accepted.");
+        createKuiWorkspace({ root: document.querySelector("#test-root"), pages: [page], actions });
+        const charts = document.querySelectorAll(".kui-line-chart");
+        if (charts.length !== 2) throw new Error("Line charts were not rendered.");
+        if (charts[0].querySelectorAll(".kui-line-chart__area").length !== 2) throw new Error("Individual areas were not rendered.");
+        if (charts[1].querySelectorAll(".kui-line-chart__area").length !== 2) throw new Error("Stacked areas were not rendered.");
+        if (charts[0].querySelectorAll(".kui-line-chart__point").length !== 4) throw new Error("Data point nodes were not rendered.");
+        if (charts[0].querySelectorAll(".kui-line-chart__drop").length !== 4) throw new Error("Drop lines were not rendered.");
+        if (charts[1].querySelector(".kui-line-chart__axis").firstElementChild.textContent !== "5") throw new Error("Stacked axis does not show the compounded total.");
+        const collapsed = [...document.querySelectorAll('.kui-file-tree__button[role="treeitem"]')]
+          .find((button) => button.textContent.includes("assets"));
+        const childList = collapsed.parentElement.querySelector(":scope > ul");
+        if (!childList.hidden || childList.getClientRects().length !== 0) throw new Error("Explorer folder did not start collapsed.");
+        collapsed.click();
+        if (childList.hidden || childList.querySelector('[role="treeitem"]').getClientRects().length === 0) throw new Error("Explorer folder did not expand.");
+        const splitter = document.querySelector('.kui-split-view__separator');
+        const beforeSize = Number(splitter.getAttribute("aria-valuenow"));
+        const narrow = window.matchMedia("(max-width: 680px)").matches;
+        splitter.dispatchEvent(new KeyboardEvent("keydown", { key: narrow ? "ArrowDown" : "ArrowRight", bubbles: true }));
+        if (Number(splitter.getAttribute("aria-valuenow")) <= beforeSize) throw new Error(`Keyboard resizing failed (${innerWidth}px, ${beforeSize} to ${splitter.getAttribute("aria-valuenow")}).`);
+        if (document.querySelector('.kui-split-view').classList.contains('is-stacked') !== narrow) throw new Error("Split view did not match viewport width.");
+        if (narrow && getComputedStyle(document.querySelector('.kui-row--2')).gridTemplateColumns.split(' ').length !== 1) throw new Error("Narrow row did not become one column.");
+        const horizontalBar = document.querySelector('.kui-bar-chart__bar').getBoundingClientRect();
+        const verticalBar = document.querySelector('.kui-stacked-chart__track').getBoundingClientRect();
+        if (Math.round(horizontalBar.height) !== Math.round(verticalBar.width) || Math.round(horizontalBar.height) !== 24) throw new Error("Chart bars do not share the fixed width.");
+        document.querySelector('[aria-label="Next month"]').click();
+        if (!document.querySelector(".kui-calendar__month").textContent.includes("January 2027")) throw new Error("Month navigation failed.");
+        document.querySelector('[aria-label="Friday, 1 January 2027"]').click();
+        document.querySelector('.kui-file-tree__button[aria-level="2"]').click();
+        document.querySelector(".kui-button").click();
+        document.querySelector(".kui-dialog__actions button[type=submit]").click();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        if (!selected.includes("2027-01-01")) throw new Error("Date callback failed.");
+        if (!selected.includes("kui.js")) throw new Error("File callback failed.");
+        if (!accepted) throw new Error("Confirmation callback failed.");
+        document.querySelector("#test-result").textContent = "PASS";
+      } catch (error) {
+        document.querySelector("#test-result").textContent = `FAIL: ${error.message}`;
+      }
+    </script>
+  </body>
+</html>

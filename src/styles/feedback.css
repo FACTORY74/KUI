@@ -1,0 +1,119 @@
+.kui-toast-region {
+  position: fixed;
+  z-index: 20;
+  right: var(--kui-space-4);
+  bottom: calc(var(--kui-space-4) + 30px);
+  display: grid;
+  gap: var(--kui-space-2);
+  width: min(390px, calc(100vw - 32px));
+}
+
+.kui-toast {
+  padding: 11px 12px;
+  border: 1px solid var(--kui-info);
+  border-left-width: 3px;
+  background: var(--kui-surface-raised);
+  box-shadow: var(--kui-shadow);
+  color: var(--kui-text);
+}
+
+.kui-toast--success {
+  border-color: var(--kui-success);
+}
+
+.kui-toast--warning {
+  border-color: var(--kui-warning);
+}
+
+.kui-toast--danger {
+  border-color: var(--kui-danger);
+}
+
+.kui-dialog {
+  --kui-dialog-accent: var(--kui-accent);
+  width: min(440px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  max-height: min(90dvh, 720px);
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--kui-border-strong);
+  border-left: 3px solid var(--kui-dialog-accent);
+  border-radius: var(--kui-radius);
+  background: var(--kui-surface);
+  box-shadow: var(--kui-shadow);
+  color: var(--kui-text);
+}
+
+.kui-dialog::backdrop {
+  background: var(--kui-backdrop);
+  backdrop-filter: blur(2px);
+}
+
+.kui-dialog--info {
+  --kui-dialog-accent: var(--kui-info);
+}
+
+.kui-dialog--warning {
+  --kui-dialog-accent: var(--kui-warning);
+}
+
+.kui-dialog--danger {
+  --kui-dialog-accent: var(--kui-danger);
+}
+
+.kui-dialog--info .kui-dialog__overline {
+  color: var(--kui-info);
+}
+
+.kui-dialog--warning .kui-dialog__overline {
+  color: var(--kui-warning);
+}
+
+.kui-dialog--danger .kui-dialog__overline {
+  color: var(--kui-danger);
+}
+
+.kui-dialog__form {
+  display: grid;
+}
+
+.kui-dialog__header {
+  display: grid;
+  gap: 3px;
+  padding: 14px 16px 11px;
+  border-bottom: 1px solid var(--kui-border);
+  background: var(--kui-surface-raised);
+}
+
+.kui-dialog__overline {
+  color: var(--kui-accent);
+  font-size: 9px;
+  letter-spacing: .14em;
+}
+
+.kui-dialog__title {
+  margin: 0;
+  color: var(--kui-text);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.kui-dialog__body {
+  padding: 14px 16px;
+}
+
+.kui-dialog__message {
+  margin: 0;
+  color: var(--kui-text-muted);
+  line-height: 1.55;
+}
+
+.kui-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--kui-space-2);
+  padding: 10px 16px;
+  border-top: 1px solid var(--kui-border);
+  background: var(--kui-surface-raised);
+}
+

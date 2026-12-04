@@ -1,0 +1,99 @@
+.kui-file-explorer {
+  display: flex;
+  height: 100%;
+  min-width: 180px;
+  flex-direction: column;
+  background: var(--kui-surface);
+}
+
+.kui-file-explorer__header {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--kui-border);
+  background: var(--kui-surface-raised);
+}
+
+.kui-file-explorer__title {
+  margin: 0;
+  color: var(--kui-text-muted);
+  font-size: 10px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.kui-file-explorer__subtitle {
+  overflow: hidden;
+  color: var(--kui-text-dim);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kui-file-tree,
+.kui-file-tree__children {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 5px 0;
+  list-style: none;
+}
+
+.kui-file-tree {
+  min-height: 0;
+  overflow: auto;
+}
+
+.kui-file-tree__children {
+  padding: 1px 0 1px 12px;
+}
+
+.kui-file-tree__children[hidden] {
+  display: none;
+}
+
+.kui-file-tree__button {
+  display: flex;
+  width: 100%;
+  min-height: 28px;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 8px;
+  border: 0;
+  border-left: 2px solid transparent;
+  background: transparent;
+  color: var(--kui-text-muted);
+  cursor: pointer;
+  font-size: 11px;
+  text-align: left;
+}
+
+.kui-file-tree__button:hover {
+  background: var(--kui-surface-hover);
+  color: var(--kui-text);
+}
+
+.kui-file-tree__button.is-active {
+  border-left-color: var(--kui-accent);
+  background: color-mix(in srgb, var(--kui-accent) 9%, transparent);
+  color: var(--kui-accent);
+}
+
+.kui-file-tree__button:focus-visible {
+  position: relative;
+  z-index: 1;
+}
+
+.kui-file-tree__marker {
+  width: 12px;
+  flex: 0 0 12px;
+  color: var(--kui-accent);
+  text-align: center;
+}
+
+.kui-file-tree__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+

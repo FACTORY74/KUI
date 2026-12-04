@@ -1,0 +1,199 @@
+.kui-chart {
+  display: grid;
+  gap: var(--kui-space-3);
+  min-width: 0;
+  margin: 0;
+}
+
+.kui-chart__title {
+  color: var(--kui-text-muted);
+  font-size: 10px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.kui-pie-chart {
+  grid-template-columns: minmax(110px, 160px) minmax(0, 1fr);
+  align-items: center;
+}
+
+.kui-pie-chart .kui-chart__title {
+  grid-column: 1 / -1;
+}
+
+.kui-pie-chart > svg {
+  display: block;
+  width: min(100%, 160px);
+  height: auto;
+  justify-self: center;
+}
+
+.kui-chart-legend {
+  display: grid;
+  gap: var(--kui-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kui-chart-legend__item {
+  display: grid;
+  grid-template-columns: 9px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--kui-space-2);
+  color: var(--kui-text-muted);
+  font-size: 11px;
+}
+
+.kui-chart-legend__swatch {
+  width: 8px;
+  height: 8px;
+}
+
+.kui-chart-legend__item strong {
+  color: var(--kui-text);
+  font-weight: 500;
+}
+
+.kui-stacked-chart .kui-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--kui-space-4);
+}
+
+.kui-donut-chart {
+  grid-template-columns: minmax(110px, 160px) minmax(0, 1fr);
+  align-items: center;
+}
+
+.kui-donut-chart .kui-chart__title {
+  grid-column: 1 / -1;
+}
+
+.kui-donut-chart__ring {
+  display: grid;
+  width: min(100%, 160px);
+  aspect-ratio: 1;
+  place-items: center;
+  border-radius: 50%;
+}
+
+.kui-donut-chart__centre {
+  display: grid;
+  width: 57%;
+  aspect-ratio: 1;
+  place-content: center;
+  border-radius: 50%;
+  background: var(--kui-surface);
+  text-align: center;
+}
+
+.kui-donut-chart__centre strong {
+  color: var(--kui-text);
+  font-size: 23px;
+}
+
+.kui-donut-chart__centre span {
+  color: var(--kui-text-muted);
+  font-size: 10px;
+  text-transform: uppercase;
+}
+
+.kui-stacked-chart__plot {
+  display: flex;
+  height: 180px;
+  justify-content: space-around;
+  gap: var(--kui-space-2);
+  border-bottom: 1px solid var(--kui-border-strong);
+}
+
+.kui-stacked-chart__column {
+  display: flex;
+  min-width: 0;
+  max-width: 48px;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+}
+
+.kui-stacked-chart__track {
+  display: flex;
+  width: var(--kui-chart-bar-size);
+  min-width: var(--kui-chart-bar-size);
+  flex: 1;
+  align-items: end;
+  background: var(--kui-surface-raised);
+}
+
+.kui-stacked-chart__stack {
+  display: flex;
+  width: 100%;
+  flex-direction: column-reverse;
+}
+
+.kui-stacked-chart__segment {
+  display: block;
+  min-height: 1px;
+}
+
+.kui-stacked-chart__label {
+  width: 100%;
+  padding: 5px 0;
+  overflow: hidden;
+  color: var(--kui-text-dim);
+  font-size: 10px;
+  text-align: center;
+  text-overflow: clip;
+}
+
+.kui-bar-chart__plot {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+}
+
+.kui-bar-chart__row {
+  display: grid;
+  grid-template-columns: minmax(42px, 56px) minmax(0, 1fr) minmax(28px, max-content);
+  align-items: center;
+  gap: var(--kui-space-2);
+  min-height: var(--kui-chart-bar-size);
+}
+
+.kui-bar-chart__label {
+  overflow: hidden;
+  color: var(--kui-text-muted);
+  font-size: 10px;
+  letter-spacing: 1px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kui-bar-chart__value {
+  color: var(--kui-text);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.kui-bar-chart__track {
+  display: block;
+  height: var(--kui-chart-bar-size);
+  overflow: hidden;
+  background: var(--kui-surface-raised);
+}
+
+.kui-bar-chart__bar {
+  display: block;
+  height: 100%;
+  min-width: 0;
+  transition: width 180ms ease-out;
+}
+
+@media (max-width: 420px) {
+  .kui-bar-chart__row {
+    grid-template-columns: minmax(34px, 46px) minmax(0, 1fr) 28px;
+    gap: 6px;
+  }
+}
+

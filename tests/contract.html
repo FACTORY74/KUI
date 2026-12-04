@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="UTF-8">
+    <title>KUI contract test</title>
+    <link rel="stylesheet" href="../src/kui.css">
+  </head>
+  <body>
+    <div id="test-result">RUNNING</div>
+    <main id="test-root"></main>
+    <script type="module">
+      import { createKuiWorkspace, validateDefinition } from "../src/kui.js";
+
+      const root = document.querySelector("#test-root");
+      const events = [];
+      let mountCount = 0;
+      let cleanupCount = 0;
+      let customInvoke;
+      let finishAction;
+      const customControls = {
+        graph: {
+          validate: (props) => typeof props.label === "string" ? [] : ["label must be text"],
+          mount: ({ root: shadow, props, model, pageId, invokeAction }) => {
+            if (!shadow.host.isConnected || pageId !== "first" || !model.resources) throw new Error("Custom mount context failed.");
+            mountCount++;
+            customInvoke = invokeAction;
+            const button = document.createElement("button");
+            button.textContent = props.label;
+            shadow.append(button);
+            return () => { cleanupCount++; };
+          }
+        }
+      };
+      const first = {
+        type: "page", id: "first", title: "First", children: [
+          { type: "textField", label: "Repeated", value: "One", onChange: "changed" },
+          { type: "textField", label: "Repeated", value: "Two" },
+          { type: "searchableSelect", label: "Owner", options: ["Alice", "Bob"], required: true },
+          { type: "custom", control: "graph", props: { label: "Graph" } },
+          { type: "button", label: "Silent", action: "silent" },
+          { type: "button", label: "Message", action: "message" },
+          { type: "button", label: "Invalid result", action: "invalid" },
+          { type: "button", label: "Pending", action: "pending" },
+          { type: "button", label: "Confirm", action: "silent", confirm: "Proceed?" },
+          { type: "menuButton", label: "Menu", items: [{ label: "Silent", action: "silent" }] },
+          { type: "table", resource: "records", searchable: true, columns: [{ key: "name", header: "Name" }] },
+          { type: "form", submitAction: "submit", fields: [
+            { name: "note", label: "Note", value: "Initial", onChange: "changed" },
+            { name: "choice", label: "Choice", control: "select", options: ["A", "B"], value: "A" },
+            { name: "disabled", label: "Disabled", value: "Fixed", disabled: true },
+            { name: "amount", label: "Amount", control: "numberStepper", value: 3, min: 0, max: 10 },
+            { name: "upload", label: "Upload", control: "filePicker", multiple: true, onChange: "files.changed" }
+          ] }
+        ]
+      };
+      const second = { type: "page", id: "second", title: "Second", children: [
+        { type: "textField", label: "Repeated", value: "Other" }
+      ] };
+      const model = { resources: { records: { state: "ready", items: [{ name: "Alpha" }, { name: "Beta" }] } } };
+      const actions = {
+        silent: () => { events.push("silent"); },
+        changed: ({ value, pageId }) => { events.push(`change:${pageId}:${value}`); },
+        "files.changed": ({ value }) => { events.push(`files:${value.length}`); },
+        message: () => ({ state: "info", message: "Completed" }),
+        invalid: () => "invalid",
+        pending: () => new Promise((resolve) => { finishAction = resolve; }),
+        submit: ({ values }) => { events.push(values); }
+      };
+      const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+      const check = (condition, message) => { if (!condition) throw new Error(message); };
+      const expectError = (callback, text) => {
+        let error;
+        try { callback(); } catch (caught) { error = caught; }
+        check(error && error.message.includes(text), `Expected error: ${text}.`);
+      };
+      const input = (selector, value) => {
+        const node = root.querySelector(selector);
+        node.value = value;
+        node.dispatchEvent(new Event("input", { bubbles: true }));
+      };
+
+      try {
+        expectError(() => createKuiWorkspace({ root, pages: [first, first], actions, model, customControls }), "Duplicate KUI page id");
+        expectError(() => createKuiWorkspace({ root, pages: [first], actions, model }), "unregistered custom control");
+        check(validateDefinition({ ...first, children: [{ type: "custom", control: "graph", props: { label: 7 } }] },
+          undefined, undefined, customControls).some((error) => error.includes("label must be text")), "Custom props were not validated.");
+        const shared = { type: "textField", label: "Shared" };
+        check(validateDefinition({ ...first, children: [shared, shared] }).some((error) => error.includes("reuses")), "Reused definitions were accepted.");
+        check(validateDefinition({ ...first, children: [{ type: "form", submitAction: "submit", fields: [
+          { name: "same", label: "First" }, { name: "same", label: "Second" }
+        ] }] }).some((error) => error.includes("unique")), "Duplicate form names were accepted.");
+        check(validateDefinition({ ...first, children: [{ type: "custom", control: "graph", props: { label: "A", invalid: NaN } }] },
+          undefined, undefined, customControls).some((error) => error.includes("JSON-compatible")), "Invalid custom props were accepted.");
+        expectError(() => createKuiWorkspace({
+          root, pages: [first], actions, model: { resources: { records: { state: "ready", items: null } } }, customControls
+        }), "ready items");
+        check(!root.firstChild, "Invalid workspace changed the root.");
+        let failedMountCleanup = 0;
+        const failingPage = { type: "page", id: "failed", title: "Failed", children: [
+          { type: "custom", control: "ok", props: {} },
+          { type: "custom", control: "bad", props: {} }
+        ] };
+        expectError(() => createKuiWorkspace({ root, pages: [failingPage], customControls: {
+          ok: { validate: () => [], mount: () => () => { failedMountCleanup++; } },
+          bad: { validate: () => [], mount: () => { throw new Error("Mount failed"); } }
+        } }), "Mount failed");
+        check(failedMountCleanup === 1 && !root.firstChild, "Failed mount leaked an earlier control or root.");
+
+        const workspace = createKuiWorkspace({ root, pages: [first, second], actions, model, customControls });
+        expectError(() => createKuiWorkspace({ root, pages: [first], actions, model, customControls }), "active workspace");
+        check(validateDefinition({ type: "constructor" }).some((error) => error.includes("registered KUI")), "Inherited control name was accepted.");
+        const shadow = root.querySelector(".kui-custom-control").shadowRoot;
+        check(mountCount === 1 && shadow.querySelector("button").textContent === "Graph", "Custom control did not mount.");
+        check(getComputedStyle(shadow.host).getPropertyValue("--kui-accent").trim(), "KUI tokens were not inherited.");
+        await customInvoke("silent", { source: "graph" });
+        check(events.includes("silent") && !root.querySelector(".kui-toast"), "Silent action showed feedback.");
+        expectError(() => customInvoke("silent", { pageId: "other" }), "reserved properties");
+
+        const repeated = root.querySelectorAll('.kui-input-control input[type="text"]');
+        repeated[0].value = "Changed one";
+        repeated[0].dispatchEvent(new Event("input", { bubbles: true }));
+        repeated[0].dispatchEvent(new Event("change", { bubbles: true }));
+        repeated[1].value = "Changed two";
+        repeated[1].dispatchEvent(new Event("input", { bubbles: true }));
+        input('.kui-form input[name="note"]', "Draft");
+        root.querySelector('.kui-combobox input[role="combobox"]').focus();
+        input('.kui-combobox input[role="combobox"]', "Bo");
+        root.querySelector('.kui-form input[name="note"]').dispatchEvent(new Event("change", { bubbles: true }));
+        await tick();
+        check(events.includes("change:first:Changed one") && events.includes("change:first:Draft"), "Standalone and form callbacks differ.");
+        const choice = root.querySelector('.kui-form select[name="choice"]');
+        choice.value = "B";
+        choice.dispatchEvent(new Event("change", { bubbles: true }));
+        input('.kui-form input[name="amount"]', "7");
+        input('.kui-table-toolbar__search', "Beta");
+        const files = new DataTransfer();
+        files.items.add(new File(["one"], "one.txt"));
+        files.items.add(new File(["two"], "two.txt"));
+        const upload = root.querySelector('.kui-form input[type="file"]');
+        upload.files = files.files;
+        upload.dispatchEvent(new Event("change", { bubbles: true }));
+        await tick();
+        check(events.includes("files:2"), "File change callback failed.");
+
+        const oldInvoke = customInvoke;
+        workspace.refresh();
+        check(mountCount === 2 && cleanupCount === 1, "Refresh did not remount and clean up.");
+        expectError(() => oldInvoke("silent"), "no longer mounted");
+        const restored = root.querySelectorAll('.kui-input-control input[type="text"]');
+        check(restored[0].value === "Changed one" && restored[1].value === "Changed two", "Repeated labels shared state.");
+        const owner = root.querySelector('.kui-combobox input[role="combobox"]');
+        check(owner.value === "Bo" && !owner.checkValidity(), "Combobox draft or selection validation failed.");
+        owner.focus();
+        owner.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+        owner.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+        check(owner.checkValidity(), "Selected combobox option remained invalid.");
+
+        const addListener = document.addEventListener;
+        const removeListener = document.removeEventListener;
+        let menuListener;
+        let menuRemoved = false;
+        document.addEventListener = function(type, listener, options) {
+          if (type === "pointerdown") menuListener = listener;
+          return addListener.call(this, type, listener, options);
+        };
+        document.removeEventListener = function(type, listener, options) {
+          if (type === "pointerdown" && listener === menuListener) menuRemoved = true;
+          return removeListener.call(this, type, listener, options);
+        };
+        try {
+          root.querySelector(".kui-menu-button > button").click();
+          workspace.refresh();
+        } finally {
+          document.addEventListener = addListener;
+          document.removeEventListener = removeListener;
+        }
+        check(menuListener && menuRemoved, "Open menu listener was not cleaned up.");
+        check(root.querySelector('.kui-form input[name="note"]').value === "Draft", "Form draft was lost.");
+        check(root.querySelector('.kui-form select[name="choice"]').value === "B", "Form selection was lost.");
+        check(root.querySelector('.kui-form input[name="amount"]').value === "7", "Stepper draft was lost.");
+        check(root.querySelector('.kui-form input[name="disabled"]').disabled, "Form disabled state was ignored.");
+        check(root.querySelector('.kui-form input[type="file"]').files.length === 2, "File selection was lost.");
+        check(root.querySelector('.kui-table-toolbar__search').value === "Beta", "Table search was lost.");
+        root.querySelector('.kui-form button[type="submit"]').click();
+        await tick();
+        const submission = events.find((value) => value && typeof value === "object");
+        check(submission?.note === "Draft" && submission.choice === "B" && submission.amount === "7" &&
+          !("disabled" in submission) && submission.upload.length === 2, "Form submission contract failed.");
+
+        workspace.navigate("second");
+        check(root.querySelector('.kui-input-control input').value === "Other", "Page input state leaked across pages.");
+        workspace.navigate("first");
+        check(root.querySelector('.kui-form input[name="note"]').value === "Draft", "Navigation lost draft state.");
+        check(cleanupCount === 3 && mountCount === 4, "Navigation lifecycle failed.");
+        expectError(() => workspace.navigate("missing"), "Unknown KUI page");
+        expectError(() => workspace.showToast("Message", "unknown"), "tone is not supported");
+        const failedAction = await customInvoke("missing");
+        check(failedAction?.state === "danger" && failedAction.message.includes("No host action"), "Custom action failure was not returned.");
+
+        model.resources.records.items = null;
+        expectError(() => workspace.refresh(), "ready items");
+        expectError(() => workspace.resetState(), "ready items");
+        check(root.querySelector('.kui-form input[name="note"]').value === "Draft", "Failed validation removed the page.");
+        model.resources.records.items = [{ name: "Alpha" }, { name: "Beta" }];
+
+        const button = (label) => [...root.querySelectorAll("button")].find((item) => item.textContent === label);
+        button("Message").click();
+        await tick();
+        check([...root.querySelectorAll(".kui-toast")].some((toast) => toast.textContent === "Completed"), "Action message was not shown.");
+        button("Invalid result").click();
+        await tick();
+        check([...root.querySelectorAll(".kui-toast")].some((toast) => toast.textContent.includes("invalid result")), "Invalid action result was not reported.");
+        workspace.resetState();
+        check(root.querySelector('.kui-form input[name="note"]').value === "Initial" &&
+          root.querySelector('.kui-table-toolbar__search').value === "" &&
+          root.querySelector('.kui-form input[type="file"]').files.length === 0, "Reset did not clear page state.");
+        button("Pending").click();
+        button("Confirm").click();
+        check(document.querySelector("dialog[open]"), "Confirmation did not open.");
+        workspace.destroy();
+        finishAction({ message: "Too late" });
+        await tick();
+        check(!root.firstChild && !document.querySelector("dialog[open]"), "Destroy did not clean up.");
+        check(cleanupCount === 5, "Destroy did not clean up custom control.");
+        expectError(() => customInvoke("silent"), "no longer mounted");
+        expectError(() => workspace.refresh(), "destroyed");
+        workspace.destroy();
+        const replacement = createKuiWorkspace({ root, pages: [second] });
+        replacement.destroy();
+        const cleanupFailure = createKuiWorkspace({ root, pages: [{ type: "page", id: "cleanup", title: "Cleanup",
+          children: [{ type: "custom", control: "bad", props: {} }] }], customControls: {
+          bad: { validate: () => [], mount: () => () => { throw new Error("Cleanup failed"); } }
+        } });
+        expectError(() => cleanupFailure.destroy(), "cleanup failed");
+        check(!root.firstChild, "Cleanup failure left the root occupied.");
+        const afterFailure = createKuiWorkspace({ root, pages: [second] });
+        afterFailure.destroy();
+        document.querySelector("#test-result").textContent = "PASS";
+      } catch (error) {
+        document.querySelector("#test-result").textContent = `FAIL: ${error.message}`;
+      }
+    </script>
+  </body>
+</html>

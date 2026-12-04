@@ -1,0 +1,360 @@
+.kui-button {
+  min-height: var(--kui-control-height);
+  padding: 0 11px;
+  border: 1px solid var(--kui-border-strong);
+  border-radius: var(--kui-radius);
+  background: var(--kui-surface-raised);
+  color: var(--kui-text);
+  cursor: pointer;
+  font-size: 11px;
+  letter-spacing: .04em;
+}
+
+.kui-button:hover:not(:disabled) {
+  border-color: var(--kui-accent);
+  background: var(--kui-surface-hover);
+  color: var(--kui-accent);
+}
+
+.kui-button:disabled {
+  cursor: not-allowed;
+  opacity: .45;
+}
+
+.kui-button--accent {
+  border-color: var(--kui-accent);
+  background: color-mix(in srgb, var(--kui-accent) 13%, transparent);
+  color: var(--kui-accent-strong);
+}
+
+.kui-button--warning {
+  border-color: color-mix(in srgb, var(--kui-warning) 65%, var(--kui-border));
+  color: var(--kui-warning);
+}
+
+.kui-button--warning:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--kui-warning) 12%, transparent);
+  color: var(--kui-warning);
+}
+
+.kui-button--danger {
+  border-color: var(--kui-danger);
+  background: color-mix(in srgb, var(--kui-danger) 10%, transparent);
+  color: var(--kui-danger);
+}
+
+.kui-button--info {
+  border-color: var(--kui-info);
+  background: color-mix(in srgb, var(--kui-info) 9%, transparent);
+  color: var(--kui-info);
+}
+
+.kui-button--subtle {
+  border-color: var(--kui-border-strong);
+  background: var(--kui-surface-raised);
+  color: var(--kui-text);
+}
+
+.kui-icon-button {
+  display: inline-grid;
+  width: var(--kui-control-height);
+  height: var(--kui-control-height);
+  min-width: var(--kui-control-height);
+  min-height: var(--kui-control-height);
+  place-items: center;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--kui-border-strong);
+  border-radius: var(--kui-radius);
+  background: var(--kui-surface-raised);
+  color: var(--kui-accent);
+  cursor: pointer;
+}
+
+.kui-icon-button:hover:not(:disabled),
+.kui-number-stepper__button:hover:not(:disabled) {
+  border-color: var(--kui-accent);
+  background: color-mix(in srgb, var(--kui-accent) 14%, transparent);
+  color: var(--kui-accent-strong);
+}
+
+.kui-icon-button:disabled {
+  cursor: not-allowed;
+  opacity: .45;
+}
+
+.kui-icon {
+  display: block;
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  filter: invert(87%) sepia(66%) saturate(468%) hue-rotate(78deg) brightness(98%) contrast(90%);
+}
+
+.kui-number-stepper {
+  --kui-number-width: 50px;
+  display: inline-flex;
+  align-items: stretch;
+  height: var(--kui-control-height);
+  width: max-content;
+  max-width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--kui-border-strong);
+  border-radius: var(--kui-radius);
+  background: var(--kui-bg);
+}
+
+.kui-number-stepper:focus-within {
+  border-color: var(--kui-accent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--kui-accent) 24%, transparent);
+}
+
+.kui-number-stepper input {
+  width: var(--kui-number-width);
+  min-width: var(--kui-number-width);
+  padding: 0 var(--kui-space-2);
+  border: 0;
+  border-inline: 1px solid var(--kui-border);
+  outline: 0;
+  background: transparent;
+  color: var(--kui-text);
+  font-size: 11px;
+  text-align: center;
+  flex: 0 0 var(--kui-number-width);
+  -moz-appearance: textfield;
+}
+
+.kui-number-stepper input:focus-visible,
+.kui-number-stepper__button:focus-visible {
+  outline: 2px solid var(--kui-accent);
+  outline-offset: -4px;
+}
+
+.kui-number-stepper input::-webkit-inner-spin-button,
+.kui-number-stepper input::-webkit-outer-spin-button {
+  display: none;
+}
+
+.kui-number-stepper__button {
+  display: inline-grid;
+  width: 30px;
+  min-width: 30px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  background: var(--kui-surface-raised);
+  color: var(--kui-accent);
+  cursor: pointer;
+}
+
+.kui-number-stepper__button .kui-icon {
+  width: 13px;
+  height: 13px;
+}
+
+.kui-panel,
+.kui-metric,
+.kui-signature-panel {
+  min-width: 0;
+  border: 1px solid var(--kui-border);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--kui-white) 2%, transparent), transparent 30%), var(--kui-surface);
+}
+
+.kui-signature-panel {
+  --kui-signature-accent: var(--kui-info);
+  position: relative;
+  max-width: 360px;
+  overflow: hidden;
+  border-left: 3px solid var(--kui-signature-accent);
+}
+
+.kui-signature-panel--accent,
+.kui-signature-panel--success {
+  --kui-signature-accent: var(--kui-accent);
+}
+
+.kui-signature-panel--warning {
+  --kui-signature-accent: var(--kui-warning);
+}
+
+.kui-signature-panel--danger {
+  --kui-signature-accent: var(--kui-danger);
+}
+
+.kui-signature-panel__header {
+  display: flex;
+  min-height: 50px;
+  align-items: center;
+  padding: var(--kui-space-2) var(--kui-space-3);
+  border-bottom: 1px solid var(--kui-border);
+  background: color-mix(in srgb, var(--kui-signature-accent) 10%, var(--kui-surface-raised));
+}
+
+.kui-signature-panel__identity {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--kui-space-3);
+}
+
+.kui-signature-panel__icon {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  object-fit: contain;
+  filter: invert(70%) sepia(50%) saturate(800%) hue-rotate(165deg) brightness(105%) contrast(102%);
+}
+
+.kui-signature-panel--accent .kui-signature-panel__icon,
+.kui-signature-panel--success .kui-signature-panel__icon {
+  filter: invert(87%) sepia(66%) saturate(468%) hue-rotate(78deg) brightness(98%) contrast(90%);
+}
+
+.kui-signature-panel--warning .kui-signature-panel__icon {
+  filter: invert(73%) sepia(66%) saturate(638%) hue-rotate(337deg) brightness(103%) contrast(102%);
+}
+
+.kui-signature-panel--danger .kui-signature-panel__icon {
+  filter: invert(62%) sepia(45%) saturate(1042%) hue-rotate(314deg) brightness(103%) contrast(103%);
+}
+
+.kui-signature-panel__title-block {
+  min-width: 0;
+}
+
+.kui-signature-panel__overline {
+  display: block;
+  color: var(--kui-signature-accent);
+  font-size: 9px;
+  letter-spacing: .14em;
+}
+
+.kui-signature-panel__title {
+  margin: 0;
+  color: var(--kui-text);
+  font-size: 13px;
+}
+
+.kui-signature-panel__body {
+  display: grid;
+  gap: var(--kui-space-2);
+  padding: var(--kui-space-3);
+}
+
+.kui-signature-panel__description {
+  margin: 0 0 var(--kui-space-1);
+  color: var(--kui-text-muted);
+  line-height: 1.5;
+}
+
+.kui-signature-panel__status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--kui-success);
+  white-space: nowrap;
+}
+
+.kui-signature-panel__status--warning {
+  color: var(--kui-warning);
+}
+
+.kui-signature-panel__status--danger {
+  color: var(--kui-danger);
+}
+
+.kui-signature-panel__status--info {
+  color: var(--kui-info);
+}
+
+.kui-signature-panel__status-dot {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 8px currentColor;
+}
+
+.kui-signature-panel__status-detail {
+  overflow: hidden;
+  color: inherit;
+  font-weight: 400;
+  text-overflow: ellipsis;
+}
+
+.kui-signature-panel__endpoint {
+  display: block;
+  overflow: hidden;
+  padding: var(--kui-space-2) 0;
+  border-bottom: 1px solid var(--kui-border);
+  color: var(--kui-signature-accent);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kui-signature-panel__actions {
+  display: flex;
+  gap: 6px;
+  padding-top: var(--kui-space-1);
+}
+
+.kui-signature-panel__actions .kui-icon-button {
+  border-color: var(--kui-signature-accent);
+  color: var(--kui-signature-accent);
+}
+
+.kui-panel__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 38px;
+  padding: 0 var(--kui-space-3);
+  border-bottom: 1px solid var(--kui-border);
+  background: color-mix(in srgb, var(--kui-white) 1%, transparent);
+}
+
+.kui-panel__title {
+  margin: 0;
+  color: var(--kui-text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.kui-panel__body {
+  display: grid;
+  min-width: 0;
+  gap: var(--kui-space-2);
+  padding: var(--kui-space-3);
+}
+
+.kui-metric {
+  display: grid;
+  gap: 3px;
+  min-height: 105px;
+  padding: var(--kui-space-3);
+  align-content: center;
+}
+
+.kui-metric__label,
+.kui-metric__detail {
+  color: var(--kui-text-dim);
+  font-size: 10px;
+  letter-spacing: .08em;
+}
+
+.kui-metric__value {
+  color: var(--kui-accent);
+  font-size: 25px;
+  font-weight: 600;
+  letter-spacing: -.05em;
+}
+
+@media (max-width: 780px) {
+  .kui-metric {
+    min-height: 85px;
+  }
+}

@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="UTF-8">
+    <title>KUI control test</title>
+    <link rel="stylesheet" href="../src/kui.css">
+  </head>
+  <body>
+    <div id="test-result">RUNNING</div>
+    <main id="test-root"></main>
+    <script type="module">
+      import { createKuiWorkspace, validateDefinition } from "../src/kui.js";
+      import { controlsPage } from "../src/showcase/pages/controls.js";
+
+      const wikiExample = controlsPage.children.find((child) => child.title === "Wikipedia-style text")?.children[0];
+      if (!wikiExample) throw new Error("Wiki example is missing from the control lab.");
+
+      const page = {
+        type: "page", id: "controls-test", title: "Controls",
+        children: [
+          { type: "textField", id: "text", label: "Name", value: "Initial", onChange: "changed" },
+          { type: "select", id: "select", label: "Priority", options: ["Low", "High"], onChange: "changed" },
+          { type: "checkbox", id: "check", label: "Notify", onChange: "changed" },
+          { type: "switch", id: "switch", label: "Offline", onChange: "changed" },
+          { type: "radioGroup", id: "radio", label: "View", options: ["List", "Board"], onChange: "changed" },
+          { type: "searchField", id: "search", label: "Search", onSearch: "searched" },
+          { type: "searchableSelect", id: "combo", label: "Owner", options: ["Alice", "Bob"], onChange: "changed" },
+          { type: "datePicker", id: "date", label: "Date", onChange: "changed" },
+          { type: "filePicker", label: "Upload", onUpload: "uploaded" },
+          { type: "menuButton", label: "Actions", items: [{ label: "Run", action: "menu.run" }] },
+          { type: "breadcrumb", items: [{ label: "Home", pageId: "controls-test" }, { label: "Controls" }] },
+          { type: "tabs", tabs: [
+            { id: "one", label: "One", content: { type: "notice", message: "First panel" } },
+            { id: "two", label: "Two", content: { type: "notice", message: "Second panel" } }
+          ] },
+          { type: "disclosure", label: "Details", content: { type: "notice", message: "Hidden details" } },
+          { type: "loadingState", label: "Loading rows", variant: "skeleton", lines: 3 },
+          { type: "numberStepper", label: "Amount", value: 1, min: 0, max: 10 },
+          { type: "fieldRow", fields: [
+            { name: "layout", label: "Layout", control: "select", value: "Compact", options: ["Compact", "Wide"] },
+            { name: "amount", label: "Row amount", control: "numberStepper", value: 1, min: 0, max: 10 }
+          ] },
+          wikiExample,
+          { type: "table", resource: "records", label: "Records", searchable: true, sortable: true, pageSize: 2, columns: [
+            { key: "name", header: "Name" },
+            { key: "state", header: "State", filterable: true }
+          ] },
+          { type: "form", submitAction: "form.submit", fields: [
+            { name: "approved", label: "Approved", control: "checkbox", value: true },
+            { name: "review", label: "Review date", control: "datePicker", value: "2026-12-18" },
+            { name: "priority", label: "Form priority", control: "select", value: "Low", options: ["Low", "High"] },
+            { name: "note", label: "Note", value: "Initial" }
+          ] }
+        ]
+      };
+      const actions = {
+        changed:      ({ value }) => values.push(value),
+        searched:     ({ value }) => searches.push(value),
+        uploaded:     ({ files }) => uploads.push(files[0].name),
+        "menu.run":   () => runs.push("run"),
+        "form.submit": ({ values }) => submissions.push(values)
+      };
+      const model = { resources: { records: { state: "ready", items: [
+        { name: "Alpha", state: "Open" },
+        { name: "Beta", state: "Closed" },
+        { name: "Gamma", state: "Open" }
+      ] } } };
+      const values = [];
+      const searches = [];
+      const uploads = [];
+      const runs = [];
+      const submissions = [];
+
+      try {
+        if (validateDefinition(page, new Set(Object.keys(actions)), new Set(["records"])).length) throw new Error("New controls did not validate.");
+        createKuiWorkspace({ root: document.querySelector("#test-root"), pages: [page], actions, model });
+        const wiki = document.querySelector(".kui-wiki-content");
+        if (!wiki?.textContent.includes("A guide to the control lab") ||
+            !wiki.querySelector("strong") || !wiki.querySelector("em") ||
+            !wiki.querySelector("ul li") || wiki.querySelectorAll("tbody tr").length !== 2 ||
+            !wiki.querySelector('math[aria-label="Average equals total divided by count"] mfrac') ||
+            wiki.querySelector('a[href="https://en.wikipedia.org/wiki/Wikipedia"]')?.rel !== "noopener noreferrer") {
+          throw new Error("Control lab wiki example did not render its content.");
+        }
+        const text = document.querySelector('.kui-input-control input[type="text"]:not([role])');
+        text.value = "Changed";
+        text.dispatchEvent(new Event("change", { bubbles: true }));
+        document.querySelector('.kui-input-control select').value = "High";
+        document.querySelector('.kui-input-control select').dispatchEvent(new Event("change", { bubbles: true }));
+        document.querySelector('.kui-toggle--checkbox input').click();
+        document.querySelector('.kui-toggle--switch input').click();
+        document.querySelector('.kui-radio-group input[value="Board"]').click();
+        const search = document.querySelector('.kui-search-field input');
+        search.value = "project";
+        search.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+        const combo = document.querySelector('.kui-combobox input');
+        combo.focus();
+        combo.value = "Bo";
+        combo.dispatchEvent(new Event("input", { bubbles: true }));
+        combo.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+        combo.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+        const date = document.querySelector('input[type="date"]');
+        date.value = "2026-12-18";
+        date.dispatchEvent(new Event("change", { bubbles: true }));
+        const fileInput = document.querySelector('input[type="file"]');
+        const transfer = new DataTransfer();
+        transfer.items.add(new File(["hello"], "notes.txt", { type: "text/plain" }));
+        fileInput.files = transfer.files;
+        fileInput.dispatchEvent(new Event("change", { bubbles: true }));
+        document.querySelector('.kui-file-picker .kui-button').click();
+        document.querySelector('.kui-menu-button > button').click();
+        document.querySelector('.kui-menu-button__item').click();
+        const tabs = document.querySelectorAll('[role="tab"]');
+        tabs[0].dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+        if (tabs[1].getAttribute("aria-selected") !== "true") throw new Error("Tab keyboard navigation failed.");
+        document.querySelector('.kui-disclosure__button').click();
+        if (document.querySelector('.kui-disclosure__content').hidden) throw new Error("Disclosure failed.");
+        if (document.querySelectorAll('.kui-loading__line').length !== 3) throw new Error("Skeleton failed.");
+        const table = document.querySelector('.kui-table-wrap');
+        const selects = [
+          document.querySelector('.kui-input-control select'),
+          document.querySelector('.kui-field-row select'),
+          document.querySelector('.kui-form select'),
+          table.querySelector('.kui-table-toolbar select')
+        ];
+        const sharedProperties = ["minHeight", "paddingTop", "paddingRight", "paddingBottom", "paddingLeft",
+          "borderTopWidth", "borderTopStyle", "borderTopColor", "borderRadius", "backgroundColor", "color", "fontSize"];
+        for (const control of [...selects, table.querySelector('.kui-table-toolbar__search'), document.querySelector('.kui-form input[name="note"]')]) {
+          const expected = getComputedStyle(selects[0]);
+          const actual = getComputedStyle(control);
+          for (const property of sharedProperties) {
+            if (actual[property] !== expected[property]) throw new Error(`Input styling differs for ${control.outerHTML}: ${property}.`);
+          }
+        }
+        if (selects.some((select) => getComputedStyle(select).height !== getComputedStyle(selects[0]).height)) throw new Error("Select heights differ.");
+        if (getComputedStyle(table.querySelector('.kui-table-toolbar__search')).height !== getComputedStyle(document.querySelector('.kui-form input[name="note"]')).height) throw new Error("Text input heights differ.");
+        const standaloneStepperInput = document.querySelector('.kui-page__content > .kui-number-stepper input');
+        const rowStepperInput = document.querySelector('.kui-field-row .kui-number-stepper input');
+        if (getComputedStyle(standaloneStepperInput).width !== getComputedStyle(rowStepperInput).width) throw new Error("Field row overrides stepper input styling.");
+        const bounds = table.getBoundingClientRect();
+        for (const control of table.querySelectorAll(".kui-table-toolbar input, .kui-table-toolbar select, .kui-table-pager button")) {
+          const rect = control.getBoundingClientRect();
+          if (rect.left - bounds.left < 4 || bounds.right - rect.right < 4) throw new Error("Table control focus outline is clipped.");
+        }
+        for (const control of document.querySelectorAll(".kui-number-stepper input, .kui-number-stepper__button, .kui-tabs__tab, .kui-topnav-item")) {
+          control.focus();
+          const style = getComputedStyle(control);
+          if (style.outlineStyle === "none" || parseFloat(style.outlineOffset) > -2) throw new Error("Clipped control focus outline is not inset.");
+        }
+        if (table.querySelectorAll('tbody tr').length !== 2) throw new Error("Table page size failed.");
+        table.querySelector('.kui-table-pager button:last-child').click();
+        if (!table.querySelector('tbody').textContent.includes("Gamma")) throw new Error("Table paging failed.");
+        table.querySelector('.kui-table-toolbar__search').value = "Beta";
+        table.querySelector('.kui-table-toolbar__search').dispatchEvent(new Event("input", { bubbles: true }));
+        if (table.querySelectorAll('tbody tr').length !== 1 || !table.querySelector('tbody').textContent.includes("Beta")) throw new Error("Table search failed.");
+        table.querySelector('.kui-table-toolbar__search').value = "";
+        table.querySelector('.kui-table-toolbar__search').dispatchEvent(new Event("input", { bubbles: true }));
+        table.querySelector('.kui-table-toolbar select').value = "Closed";
+        table.querySelector('.kui-table-toolbar select').dispatchEvent(new Event("change", { bubbles: true }));
+        if (!table.querySelector('tbody').textContent.includes("Beta")) throw new Error("Table filter failed.");
+        table.querySelector('.kui-table-toolbar select').value = "";
+        table.querySelector('.kui-table-toolbar select').dispatchEvent(new Event("change", { bubbles: true }));
+        table.querySelector('.kui-table__sort').click();
+        if (table.querySelector('th[aria-sort]')?.getAttribute('aria-sort') !== 'ascending') throw new Error("Table sort failed.");
+        const form = document.querySelector('.kui-form');
+        form.querySelector('input[type="checkbox"]').click();
+        form.querySelector('button[type="submit"]').click();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        if (!values.includes("Changed") || !values.includes("High") || !values.includes(true) || !values.includes("Board") || !values.includes("Bob") || !values.includes("2026-12-18")) throw new Error("Input callbacks failed.");
+        if (!searches.includes("project") || !uploads.includes("notes.txt") || !runs.includes("run")) throw new Error("Action callbacks failed.");
+        if (submissions[0]?.approved !== false || submissions[0]?.review !== "2026-12-18") throw new Error("Form input integration failed.");
+        document.querySelector('#test-result').textContent = "PASS";
+      } catch (error) {
+        document.querySelector('#test-result').textContent = `FAIL: ${error.message}`;
+      }
+    </script>
+  </body>
+</html>

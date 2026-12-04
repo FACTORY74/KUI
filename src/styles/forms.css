@@ -1,0 +1,39 @@
+.kui-form {
+  display: grid;
+  gap: var(--kui-space-3);
+  max-width: 520px;
+}
+
+.kui-field {
+  display: grid;
+  gap: var(--kui-space-1);
+}
+
+.kui-field__label {
+  color: var(--kui-text-dim);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .08em;
+}
+
+.kui-input {
+  min-height: var(--kui-control-height);
+  padding: 7px 9px;
+  border: 1px solid var(--kui-border-strong);
+  border-radius: var(--kui-radius);
+  background: var(--kui-bg);
+  color: var(--kui-text);
+}
+
+.kui-field > .kui-input {
+  width: 100%;
+}
+
+select.kui-input {
+  cursor: pointer;
+}
+
+.kui-field-row .kui-number-stepper {
+  width: max-content;
+}
+

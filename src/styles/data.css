@@ -1,0 +1,233 @@
+.kui-progress-control {
+  display: grid;
+  gap: 6px;
+}
+
+.kui-progress-control__header {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--kui-space-3);
+  color: var(--kui-text-muted);
+  font-size: 10px;
+  letter-spacing: .05em;
+}
+
+.kui-progress-control__value {
+  color: var(--kui-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.kui-progress {
+  display: block;
+  width: 100%;
+  height: 7px;
+  overflow: hidden;
+  border: 1px solid var(--kui-border);
+  border-radius: 0;
+  background: var(--kui-bg);
+  appearance: none;
+}
+
+.kui-progress::-webkit-progress-bar {
+  background: var(--kui-bg);
+}
+
+.kui-progress::-webkit-progress-value {
+  background: var(--kui-accent);
+}
+
+.kui-progress::-moz-progress-bar {
+  background: var(--kui-accent);
+}
+
+.kui-progress--info::-webkit-progress-value,
+.kui-progress--info::-moz-progress-bar {
+  background: var(--kui-info);
+}
+
+.kui-progress--warning::-webkit-progress-value,
+.kui-progress--warning::-moz-progress-bar {
+  background: var(--kui-warning);
+}
+
+.kui-notice {
+  padding: 10px 11px;
+  border: 1px solid var(--kui-border);
+  border-left-width: 3px;
+  background: color-mix(in srgb, var(--kui-white) 2%, transparent);
+  color: var(--kui-text-muted);
+}
+
+.kui-notice--accent,
+.kui-notice--success {
+  border-left-color: var(--kui-accent);
+}
+
+.kui-notice--info {
+  border-left-color: var(--kui-info);
+}
+
+.kui-notice--warning {
+  border-left-color: var(--kui-warning);
+}
+
+.kui-notice--danger {
+  border-left-color: var(--kui-danger);
+}
+
+.kui-tag {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  padding: 3px 9px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  color: var(--kui-info);
+  font-size: 10px;
+  letter-spacing: .06em;
+}
+
+.kui-tag--accent,
+.kui-tag--success {
+  color: var(--kui-accent);
+}
+
+.kui-tag--warning {
+  color: var(--kui-warning);
+}
+
+.kui-tag--danger {
+  color: var(--kui-danger);
+}
+
+.kui-table-wrap {
+  overflow-x: auto;
+}
+
+.kui-table-toolbar,
+.kui-table-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kui-space-2);
+  padding: var(--kui-space-2) var(--kui-space-1);
+}
+
+.kui-table-toolbar__search {
+  flex: 1 1 180px;
+}
+
+.kui-table-scroll {
+  overflow-x: auto;
+}
+
+.kui-table-pager {
+  justify-content: flex-end;
+  color: var(--kui-text-muted);
+}
+
+.kui-table__sort {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--kui-space-1);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-weight: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+
+.kui-table__sort:hover,
+.kui-table__sort-arrow {
+  color: var(--kui-accent);
+}
+
+.kui-table {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+}
+
+.kui-table th,
+.kui-table td {
+  padding: 10px 11px;
+  border-bottom: 1px solid var(--kui-border);
+  text-align: left;
+}
+
+.kui-table th {
+  background: color-mix(in srgb, var(--kui-white) 2%, transparent);
+  color: var(--kui-text-dim);
+  font-size: 10px;
+  letter-spacing: .08em;
+}
+
+.kui-table tbody tr:hover {
+  background: color-mix(in srgb, var(--kui-accent) 5%, transparent);
+}
+
+.kui-empty-state {
+  padding: var(--kui-space-6);
+  border: 1px dashed var(--kui-border-strong);
+  color: var(--kui-text-dim);
+  text-align: center;
+}
+
+.kui-wiki-content {
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.kui-wiki-content__title,
+.kui-wiki-content__heading {
+  margin: var(--kui-space-4) 0 var(--kui-space-2);
+  color: var(--kui-text);
+}
+
+.kui-wiki-content__title:first-child {
+  margin-top: 0;
+}
+
+.kui-wiki-content p,
+.kui-wiki-content__list {
+  margin: var(--kui-space-2) 0;
+}
+
+.kui-wiki-content a {
+  color: var(--kui-info);
+}
+
+.kui-wiki-content a:focus-visible {
+  outline: 2px solid var(--kui-accent);
+  outline-offset: 2px;
+}
+
+.kui-wiki-content__table-wrap,
+.kui-wiki-content__formula {
+  overflow-x: auto;
+  margin: var(--kui-space-3) 0;
+}
+
+.kui-wiki-content__table {
+  border-collapse: collapse;
+}
+
+.kui-wiki-content__table caption {
+  padding: var(--kui-space-2);
+  color: var(--kui-text-muted);
+  text-align: left;
+}
+
+.kui-wiki-content__table th,
+.kui-wiki-content__table td {
+  padding: var(--kui-space-2);
+  border: 1px solid var(--kui-border);
+  text-align: left;
+}
+
+.kui-wiki-content__table th {
+  background: var(--kui-surface-raised);
+}
+
