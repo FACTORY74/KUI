@@ -310,7 +310,7 @@
   align-items: center;
   justify-content: space-between;
   min-height: 38px;
-  padding: 0 var(--kui-space-3);
+  padding: 0 var(--kui-layout-spacing);
   border-bottom: 1px solid var(--kui-border);
   background: color-mix(in srgb, var(--kui-white) 1%, transparent);
 }
@@ -327,8 +327,8 @@
 .kui-panel__body {
   display: grid;
   min-width: 0;
-  gap: var(--kui-space-2);
-  padding: var(--kui-space-3);
+  gap: var(--kui-layout-spacing);
+  padding: var(--kui-layout-spacing);
 }
 
 .kui-metric {

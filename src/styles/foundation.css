@@ -208,13 +208,13 @@ textarea:focus-visible {
 
 .kui-page {
   min-width: 0;
-  padding: var(--kui-space-4);
+  padding: var(--kui-layout-spacing);
 }
 
 .kui-page__content,
 .kui-stack {
   display: grid;
-  gap: var(--kui-space-3);
+  gap: var(--kui-layout-spacing);
   max-width: 1500px;
   margin: 0 auto;
 }
@@ -229,7 +229,7 @@ textarea:focus-visible {
 
 .kui-row {
   display: grid;
-  gap: var(--kui-space-3);
+  gap: var(--kui-layout-spacing);
 }
 
 .kui-row--2 {
@@ -304,10 +304,6 @@ textarea:focus-visible {
   .kui-appbar {
     min-height: 48px;
     padding-inline: var(--kui-space-3);
-  }
-
-  .kui-page {
-    padding: var(--kui-space-3);
   }
 
   .kui-row--2,

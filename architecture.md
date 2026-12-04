@@ -131,6 +131,8 @@ and conformance contracts but does not consume browser components.
 
 Tokens own the palette, typography and spacing scale. Component CSS may define fixed
 geometry needed by KUI controls. Page definitions cannot supply visual values.
+Page padding, row and stack gaps, and panel-body padding and gaps share the single
+`--kui-layout-spacing` token at all viewport widths. Control-internal spacing is separate.
 
 ```css
 :root {
@@ -138,6 +140,7 @@ geometry needed by KUI controls. Page definitions cannot supply visual values.
   --kui-surface:            #10151d;
   --kui-text:               #d0d8e5;
   --kui-accent:             #56ef91;
+  --kui-layout-spacing:     12px;
   --kui-space-2:            8px;
   --kui-radius:             2px;
   --kui-font:               "Cascadia Mono", "Roboto Mono", Consolas, monospace;

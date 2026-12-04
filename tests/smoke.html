@@ -46,6 +46,13 @@
             ]
           },
           {
+            type: "stack",
+            children: [{ type: "panel", title: "Outer", children: [
+              { type: "panel", title: "Nested one" },
+              { type: "panel", title: "Nested two" }
+            ] }]
+          },
+          {
             type: "barChart",
             data: [{ label: "One", value: 2 }, { label: "Two", value: 4 }]
           },
@@ -105,6 +112,21 @@
         if (!invalidArea.some((error) => error.includes(".areaMode"))) throw new Error("Unknown area mode was accepted.");
         if (!invalidStack.some((error) => error.includes("non-negative"))) throw new Error("Negative stacked values were accepted.");
         createKuiWorkspace({ root: document.querySelector("#test-root"), pages: [page], actions });
+        const pageLayout = getComputedStyle(document.querySelector(".kui-page"));
+        const contentLayout = getComputedStyle(document.querySelector(".kui-page__content"));
+        const rowLayout = getComputedStyle(document.querySelector(".kui-row--2"));
+        const stackLayout = getComputedStyle(document.querySelector(".kui-stack"));
+        const panelBodyLayout = getComputedStyle(document.querySelector(".kui-stack > .kui-panel > .kui-panel__body"));
+        const panelHeaderLayout = getComputedStyle(document.querySelector(".kui-stack > .kui-panel > .kui-panel__header"));
+        document.documentElement.style.setProperty("--kui-layout-spacing", "19px");
+        if ([pageLayout.paddingTop, pageLayout.paddingRight, pageLayout.paddingBottom, pageLayout.paddingLeft,
+          contentLayout.rowGap, contentLayout.columnGap, rowLayout.rowGap, rowLayout.columnGap,
+          stackLayout.rowGap, stackLayout.columnGap, panelBodyLayout.paddingTop, panelBodyLayout.paddingRight,
+          panelBodyLayout.paddingBottom, panelBodyLayout.paddingLeft, panelBodyLayout.rowGap,
+          panelHeaderLayout.paddingLeft, panelHeaderLayout.paddingRight].some((value) => value !== "19px")) {
+          throw new Error("Layout spacing does not use the shared token.");
+        }
+        document.documentElement.style.removeProperty("--kui-layout-spacing");
         const charts = document.querySelectorAll(".kui-line-chart");
         if (charts.length !== 2) throw new Error("Line charts were not rendered.");
         if (charts[0].querySelectorAll(".kui-line-chart__area").length !== 2) throw new Error("Individual areas were not rendered.");
