@@ -25,7 +25,7 @@
           { type: "radioGroup", id: "radio", label: "View", options: ["List", "Board"], onChange: "changed" },
           { type: "searchField", id: "search", label: "Search", onSearch: "searched" },
           { type: "searchableSelect", id: "combo", label: "Owner", options: ["Alice", "Bob"], onChange: "changed" },
-          { type: "datePicker", id: "date", label: "Date", onChange: "changed" },
+          { type: "datePicker", id: "date", label: "Date", min: "2026-12-18", max: "2026-12-19", onChange: "changed" },
           { type: "filePicker", label: "Upload", onUpload: "uploaded" },
           { type: "menuButton", label: "Actions", items: [{ label: "Run", action: "menu.run" }] },
           { type: "breadcrumb", items: [{ label: "Home", pageId: "controls-test" }, { label: "Controls" }] },
@@ -99,9 +99,24 @@
         combo.dispatchEvent(new Event("input", { bubbles: true }));
         combo.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
         combo.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-        const date = document.querySelector('input[type="date"]');
+        const date = document.querySelector('.kui-date-picker input');
         date.value = "2026-12-18";
         date.dispatchEvent(new Event("change", { bubbles: true }));
+        const datePicker = document.querySelector(".kui-date-picker");
+        datePicker.querySelector(".kui-date-picker__trigger").click();
+        const datePopover = datePicker.querySelector(".kui-date-picker__popover");
+        if (datePopover.hidden || !datePopover.querySelector('[data-date="2026-12-17"]').disabled ||
+            !datePopover.querySelector('[data-date="2026-12-20"]').disabled) {
+          throw new Error("Custom date picker did not open or enforce its date range.");
+        }
+        if (!getComputedStyle(date).fontFamily.includes("Cascadia Mono")) throw new Error("Date input is not using the fixed-width font.");
+        datePopover.querySelector('[data-date="2026-12-19"]').click();
+        if (date.value !== "2026-12-19" || !datePopover.hidden) throw new Error("Custom date selection failed.");
+        date.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+        if (datePopover.hidden || document.activeElement?.dataset.date !== "2026-12-19") throw new Error("Date picker keyboard opening failed.");
+        document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        if (!datePopover.hidden || document.activeElement !== date) throw new Error("Date picker keyboard dismissal failed.");
+        if (document.querySelector('input[type="date"]')) throw new Error("Date picker still renders the native date control.");
         const fileInput = document.querySelector('input[type="file"]');
         const transfer = new DataTransfer();
         transfer.items.add(new File(["hello"], "notes.txt", { type: "text/plain" }));
@@ -166,7 +181,7 @@
         form.querySelector('input[type="checkbox"]').click();
         form.querySelector('button[type="submit"]').click();
         await new Promise((resolve) => setTimeout(resolve, 0));
-        if (!values.includes("Changed") || !values.includes("High") || !values.includes(true) || !values.includes("Board") || !values.includes("Bob") || !values.includes("2026-12-18")) throw new Error("Input callbacks failed.");
+        if (!values.includes("Changed") || !values.includes("High") || !values.includes(true) || !values.includes("Board") || !values.includes("Bob") || !values.includes("2026-12-18") || !values.includes("2026-12-19")) throw new Error("Input callbacks failed.");
         if (!searches.includes("project") || !uploads.includes("notes.txt") || !runs.includes("run")) throw new Error("Action callbacks failed.");
         if (submissions[0]?.approved !== false || submissions[0]?.review !== "2026-12-18") throw new Error("Form input integration failed.");
         document.querySelector('#test-result').textContent = "PASS";
