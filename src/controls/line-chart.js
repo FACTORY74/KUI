@@ -87,7 +87,11 @@ export function renderLineChart(node) {
   }));
   plot.append(axis, canvas);
   const xAxis = element("div", "kui-line-chart__labels");
-  labels.forEach((label) => xAxis.append(element("span", "", label)));
+  labels.forEach((label, index) => {
+    const tick = element("span", "", label);
+    tick.style.setProperty("--kui-line-label-position", `${x(index)}%`);
+    xAxis.append(tick);
+  });
   const keys = legend(series.map((item) => ({ label: item.label, value: item.values.at(-1) })));
   figure.append(plot, xAxis, keys);
   return figure;

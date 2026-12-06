@@ -85,6 +85,7 @@
   color: var(--kui-info);
   font-size: 10px;
   letter-spacing: .06em;
+  white-space: nowrap;
 }
 
 .kui-tag--accent,
@@ -144,6 +145,12 @@
   color: var(--kui-accent);
 }
 
+.kui-table__link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
 .kui-table {
   width: 100%;
   border-collapse: collapse;
@@ -167,6 +174,40 @@
 .kui-table tbody tr:hover {
   background: color-mix(in srgb, var(--kui-accent) 5%, transparent);
 }
+
+.kui-table__row--selectable {
+  cursor: pointer;
+}
+
+.kui-table tbody .kui-table__row--selected,
+.kui-table tbody .kui-table__row--selected:hover {
+  background: color-mix(in srgb, var(--kui-accent) 12%, transparent);
+}
+
+.kui-dashboard .kui-table {
+  min-width: 123ch;
+  table-layout: fixed;
+}
+
+.kui-dashboard .kui-table:has(th:nth-child(11)) {
+  min-width: 160ch;
+}
+
+.kui-dashboard .kui-table th,
+.kui-dashboard .kui-table td {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.kui-dashboard .kui-table th:nth-last-child(-n+6) {
+  width: 19.5ch;
+}
+
+.kui-dashboard .kui-table:has(th:nth-child(11)) th:nth-child(1) { width: 16ch; }
+.kui-dashboard .kui-table:has(th:nth-child(11)) th:nth-child(2) { width: 17ch; }
+.kui-dashboard .kui-table:has(th:nth-child(11)) th:nth-child(3) { width: 16ch; }
+.kui-dashboard .kui-table:has(th:nth-child(11)) th:nth-child(4) { width: 7ch; }
+.kui-dashboard .kui-table:has(th:nth-child(11)) th:nth-child(5) { width: 20ch; }
 
 .kui-empty-state {
   padding: var(--kui-space-6);

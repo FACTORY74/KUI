@@ -13,10 +13,15 @@
   --kui-accent-strong:      #86ffb5;
   --kui-info:               #70b9ff;
   --kui-warning:            #ffb64a;
+  --kui-icon-filter-info:    invert(70%) sepia(50%) saturate(800%) hue-rotate(165deg) brightness(105%) contrast(102%);
+  --kui-icon-filter-warning: invert(73%) sepia(66%) saturate(638%) hue-rotate(337deg) brightness(103%) contrast(102%);
+  --kui-icon-filter-purple:  var(--kui-icon-filter-info) hue-rotate(55deg);
   --kui-danger:             #ff7373;
   --kui-success:            #56ef91;
   --kui-chart-4:            #b88cff;
   --kui-chart-5:            #ff7c9b;
+  --kui-chart-6:            #f08ad2;
+  --kui-chart-7:            #5ce4de;
   --kui-white:              #ffffff;
   --kui-backdrop:           rgb(2 4 8 / 76%);
   --kui-font:               "Cascadia Mono", "Roboto Mono", Consolas, monospace;

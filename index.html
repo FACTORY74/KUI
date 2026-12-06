@@ -12,7 +12,16 @@
     <link rel="stylesheet" href="src/kui.css">
   </head>
   <body>
+    <header class="kui-hostbar" aria-label="KUI">
+      <div class="kui-hostbar__brand"><span class="kui-brand__mark" aria-hidden="true">K</span><span>KUI</span></div>
+      <div id="kui-app-picker" class="kui-application-picker" hidden>
+        <label for="kui-app-select">APPLICATION</label>
+        <select id="kui-app-select" class="kui-input"></select>
+      </div>
+      <span id="kui-version" class="kui-hostbar__version">Loading version...</span>
+    </header>
+    <div id="kui-app-status" class="kui-application-status" role="status"></div>
     <main id="kui-root"></main>
-    <script type="module" src="src/showcase.js"></script>
+    <script type="module" src="src/application.js"></script>
   </body>
 </html>

@@ -1,5 +1,5 @@
 export function createSplitViewRenderer({ renderNode, splitObservers, element, clamp }) {
-  function renderSplitView(node) {
+  function renderSplitView(node, { renderPane = renderNode, stackAt = 680, onResize } = {}) {
     const direction = node.direction ?? "horizontal";
     const split = element("div", `kui-split-view kui-split-view--${direction}`);
     const initialSizes = node.panes.map((pane) => Number(pane.size) || 1);
@@ -8,7 +8,7 @@ export function createSplitViewRenderer({ renderNode, splitObservers, element, c
     const separators = [];
 
     function verticalLayout() {
-      return direction === "vertical" || (direction === "horizontal" && window.matchMedia("(max-width: 680px)").matches);
+      return direction === "vertical" || (direction === "horizontal" && window.matchMedia(`(max-width: ${stackAt}px)`).matches);
     }
 
     function applySizes() {
@@ -29,7 +29,7 @@ export function createSplitViewRenderer({ renderNode, splitObservers, element, c
     node.panes.forEach((pane, index) => {
       const paneElement = element("section", "kui-split-view__pane");
       if (pane.label) paneElement.setAttribute("aria-label", pane.label);
-      paneElement.append(renderNode(pane.content));
+      paneElement.append(renderPane(pane.content));
       split.append(paneElement);
 
       if (index < node.panes.length - 1) {
@@ -64,6 +64,7 @@ export function createSplitViewRenderer({ renderNode, splitObservers, element, c
           sizes[index + 1] = pairTotal - next;
           applySizes();
           separator.setAttribute("aria-valuenow", String(Math.round(next)));
+          onResize?.([...sizes]);
         });
         separator.addEventListener("pointerup", () => { dragStart = null; });
         separator.addEventListener("pointercancel", () => { dragStart = null; });
@@ -78,6 +79,7 @@ export function createSplitViewRenderer({ renderNode, splitObservers, element, c
           sizes[index + 1] = pairTotal - sizes[index];
           applySizes();
           separator.setAttribute("aria-valuenow", String(Math.round(sizes[index])));
+          onResize?.([...sizes]);
         });
         split.append(separator);
       }

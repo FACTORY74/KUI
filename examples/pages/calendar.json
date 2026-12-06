@@ -1,0 +1,80 @@
+{
+  "id": "calendar",
+  "navLabel": "Calendar",
+  "title": "Delivery calendar",
+  "subtitle": "UI-ONLY EXAMPLE / RESPONSIVE AGENDA",
+  "type": "page",
+  "children": [
+    {
+      "type": "commandBar",
+      "children": [
+        {
+          "type": "button",
+          "label": "New delivery",
+          "tone": "accent",
+          "action": "calendar.create",
+          "id": "calendar-2"
+        }
+      ],
+      "id": "calendar-1"
+    },
+    {
+      "type": "row",
+      "columns": 2,
+      "children": [
+        {
+          "type": "panel",
+          "title": "Month view",
+          "children": [
+            {
+              "type": "monthCalendar",
+              "title": "Delivery dates",
+              "month": "2026-12",
+              "selectedDate": "2026-12-04",
+              "onSelect": "calendar.select",
+              "events": [
+                {
+                  "date": "2026-12-04"
+                },
+                {
+                  "date": "2026-12-09"
+                },
+                {
+                  "date": "2026-12-17"
+                }
+              ],
+              "id": "calendar-5"
+            }
+          ],
+          "id": "calendar-4"
+        },
+        {
+          "type": "panel",
+          "title": "Upcoming deliveries",
+          "children": [
+            {
+              "type": "notice",
+              "tone": "accent",
+              "message": "04 DEC  Architecture review â€” KUI extension policy",
+              "id": "calendar-7"
+            },
+            {
+              "type": "notice",
+              "tone": "info",
+              "message": "09 DEC  Customer API contract review",
+              "id": "calendar-8"
+            },
+            {
+              "type": "notice",
+              "tone": "warning",
+              "message": "17 DEC  Mobile web accessibility test",
+              "id": "calendar-9"
+            }
+          ],
+          "id": "calendar-6"
+        }
+      ],
+      "id": "calendar-3"
+    }
+  ]
+}

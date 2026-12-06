@@ -5,8 +5,10 @@
   "type":        "module",
   "description": "Kore-inspired shared UI foundation and declarative showcase",
   "scripts": {
-    "start": "python -m http.server 4173",
+    "start": "python kui_server.py",
     "check": "python tools/check.py",
-    "test":  "python tools/browser-check.py"
+    "test":  "python tools/browser-check.py",
+    "test:api": "python -m unittest discover -s tests -p test_*.py",
+    "test:all": "python -m unittest discover -s tests -p test_*.py && python tools/browser-check.py"
   }
 }

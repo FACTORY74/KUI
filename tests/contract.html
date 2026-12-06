@@ -13,58 +13,69 @@
 
       const root = document.querySelector("#test-root");
       const events = [];
-      let mountCount = 0;
-      let cleanupCount = 0;
-      let customInvoke;
+      const hostEvents = [];
+      const hostValues = [];
+      let actionPayload;
+      let formContext;
       let finishAction;
-      const customControls = {
-        graph: {
-          validate: (props) => typeof props.label === "string" ? [] : ["label must be text"],
-          mount: ({ root: shadow, props, model, pageId, invokeAction }) => {
-            if (!shadow.host.isConnected || pageId !== "first" || !model.resources) throw new Error("Custom mount context failed.");
-            mountCount++;
-            customInvoke = invokeAction;
-            const button = document.createElement("button");
-            button.textContent = props.label;
-            shadow.append(button);
-            return () => { cleanupCount++; };
-          }
-        }
-      };
       const first = {
         type: "page", id: "first", title: "First", children: [
           { type: "textField", label: "Repeated", value: "One", onChange: "changed" },
           { type: "textField", label: "Repeated", value: "Two" },
           { type: "searchableSelect", label: "Owner", options: ["Alice", "Bob"], required: true },
-          { type: "custom", control: "graph", props: { label: "Graph" } },
           { type: "button", label: "Silent", action: "silent" },
           { type: "button", label: "Message", action: "message" },
+          { type: "button", id: "payload-button", label: "Payload", action: "payload", payload: { recordId: "42", nested: { enabled: true } } },
+          { type: "iconButton", label: "Payload icon", icon: "refresh-cw-alt", action: "payload", payload: { recordId: "43" } },
           { type: "button", label: "Invalid result", action: "invalid" },
           { type: "button", label: "Pending", action: "pending" },
           { type: "button", label: "Confirm", action: "silent", confirm: "Proceed?" },
-          { type: "menuButton", label: "Menu", items: [{ label: "Silent", action: "silent" }] },
-          { type: "table", resource: "records", searchable: true, columns: [{ key: "name", header: "Name" }] },
-          { type: "form", submitAction: "submit", fields: [
+          { type: "menuButton", id: "domain-menu", label: "Menu", items: [
+            { label: "Silent", action: "silent" },
+            { label: "Use domain", action: "capture", valueRefs: ["domain-selection"] }
+          ] },
+          { type: "table", id: "records-table", label: "Records", resource: "records", searchable: true,
+            selectionKey: "name", onSelect: "capture", valueRefs: ["domain-name"],
+            columns: [{ key: "name", header: "Name" },
+              { key: "name", header: "Website", cell: "link", hrefKey: "url", label: "Open service" },
+              { key: "name", header: "Action", cell: "button", label: "Inspect", action: "capture",
+                valueRefs: ["domain-name"] }] },
+          { type: "button", id: "use-record", label: "Use record", action: "capture", valueRefs: ["records-table"] },
+          { type: "form", id: "contract-form", submitAction: "submit", valueRefs: ["domain-selection"], fields: [
             { name: "note", label: "Note", value: "Initial", onChange: "changed" },
             { name: "choice", label: "Choice", control: "select", options: ["A", "B"], value: "A" },
-            { name: "disabled", label: "Disabled", value: "Fixed", disabled: true },
+            { id: "disabled-field", name: "disabled", label: "Disabled", value: "Fixed", disabled: true },
             { name: "amount", label: "Amount", control: "numberStepper", value: 3, min: 0, max: 10 },
-            { name: "upload", label: "Upload", control: "filePicker", multiple: true, onChange: "files.changed" }
-          ] }
+            { id: "upload-field", name: "upload", label: "Upload", control: "filePicker", multiple: true, onChange: "files.changed" }
+          ] },
+          { type: "select", id: "domain-selection", label: "Domain", options: ["News", "Technology"],
+            onChange: "capture", valueRefs: ["domain-name"] },
+          { type: "textField", id: "domain-name", label: "Domain name", required: true },
+          { type: "checkbox", id: "send-enabled", label: "Enabled" },
+          { type: "button", id: "capture-extras", label: "Capture extras", action: "capture", valueRefs: ["send-enabled", "upload-field"] },
+          { type: "button", id: "capture-disabled", label: "Capture disabled", action: "capture", valueRefs: ["disabled-field"] },
+          { type: "button", id: "domain-rename", label: "Rename domain", action: "capture",
+            valueRefs: ["domain-selection", "domain-name"] },
+          { type: "iconButton", id: "domain-delete", label: "Delete domain", icon: "trash", action: "capture",
+            confirm: "Delete?", valueRefs: ["domain-selection"] }
         ]
       };
       const second = { type: "page", id: "second", title: "Second", children: [
         { type: "textField", label: "Repeated", value: "Other" }
       ] };
-      const model = { resources: { records: { state: "ready", items: [{ name: "Alpha" }, { name: "Beta" }] } } };
+      const model = { resources: { records: { state: "ready", items: [
+        { name: "Alpha", url: "http://127.0.0.1:8080/" }, { name: "Beta", url: "https://example.com/service" }
+      ] } } };
       const actions = {
         silent: () => { events.push("silent"); },
         changed: ({ value, pageId }) => { events.push(`change:${pageId}:${value}`); },
         "files.changed": ({ value }) => { events.push(`files:${value.length}`); },
         message: () => ({ state: "info", message: "Completed" }),
+        payload: (context) => { actionPayload = context; },
         invalid: () => "invalid",
         pending: () => new Promise((resolve) => { finishAction = resolve; }),
-        submit: ({ values }) => { events.push(values); }
+        submit: (context) => { formContext = context; events.push(context.values); },
+        capture: (context) => { actionPayload = context; }
       };
       const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
       const check = (condition, message) => { if (!condition) throw new Error(message); };
@@ -80,41 +91,72 @@
       };
 
       try {
-        expectError(() => createKuiWorkspace({ root, pages: [first, first], actions, model, customControls }), "Duplicate KUI page id");
-        expectError(() => createKuiWorkspace({ root, pages: [first], actions, model }), "unregistered custom control");
-        check(validateDefinition({ ...first, children: [{ type: "custom", control: "graph", props: { label: 7 } }] },
-          undefined, undefined, customControls).some((error) => error.includes("label must be text")), "Custom props were not validated.");
+        const dateCases = await (await fetch("./date-contract.json")).json();
+        for (const test of dateCases) {
+          for (const field of [false, true]) {
+            const date = { label: "Date", ...test.properties };
+            const node = field
+              ? { type: "fieldRow", fields: [{ ...date, name: "date", control: "datePicker" }] }
+              : { ...date, type: "datePicker" };
+            const errors = validateDefinition({ type: "page", id: "dates", children: [node] });
+            check((errors.length === 0) === test.valid, `Unexpected date contract result: ${JSON.stringify(test)}.`);
+          }
+        }
+        for (const name of ["onNavigate", "onValueChange", "onRender"]) {
+          expectError(() => createKuiWorkspace({ root, pages: [second], workspace: { [name]: true } }), name);
+        }
+        for (const payload of [[], { nested: { invalid: NaN } }, { action: "other" }, { model: {} }, { pageId: "other" }, { controlId: "other" }, { appId: "other" }]) {
+          check(validateDefinition({ ...second, children: [
+            { type: "button", label: "Invalid payload", action: "payload", payload }
+          ] }).some((error) => error.includes(".payload")), "Invalid or reserved button payload was accepted.");
+        }
+        for (const refs of [[], ["missing"], ["domain-selection", "domain-selection"], ["domain-rename"], [42]]) {
+          const invalid = { ...first, children: [...first.children,
+            { type: "button", id: "bad-refs", label: "Bad", action: "capture", valueRefs: refs }] };
+          check(validateDefinition(invalid).some((error) => error.includes("valueRefs")), "Invalid value references were accepted.");
+        }
+        for (const items of [[{ name: "same" }, { name: "same" }], [{ name: "" }], [{}], [{ name: 7 }]]) {
+          const errors = validateDefinition(first, undefined, new Set(["records"]), { records: { state: "ready", items } });
+          check(errors.some((error) => error.includes("selectionKey")), "Invalid table selection keys were accepted.");
+        }
+        for (const url of ["javascript:alert(1)", "//example.com", "https://user:pass@example.com/", "http://example.com:99999/", "http://example.com\\@evil.com/"]) {
+          const errors = validateDefinition(first, undefined, new Set(["records"]), {
+            records: { state: "ready", items: [{ name: "one", url }] }
+          });
+          check(errors.some((error) => error.includes("hrefKey")), `Unsafe service URL was accepted: ${url}.`);
+        }
+        const noSelection = { ...first, children: first.children.map((node) =>
+          node.id === "records-table" ? { ...node, selectionKey: undefined, onSelect: undefined } : node) };
+        check(validateDefinition(noSelection).some((error) => error.includes("valueRefs")), "Non-selectable table accepted as a value.");
+        check(validateDefinition({ ...second, children: [
+          { type: "button", label: "Cross-page", action: "capture", valueRefs: ["domain-name"] }
+        ] }).some((error) => error.includes("valueRefs")), "Cross-page value reference was accepted.");
+        expectError(() => createKuiWorkspace({ root, pages: [first, first], actions, model }), "Duplicate KUI page id");
+        expectError(() => createKuiWorkspace({ root, pages: [first], actions, model, customControls: {} }), "no longer supported");
+        check(validateDefinition({ ...first, children: [{ type: "custom", control: "graph", props: {} }] })
+          .some((error) => error.includes("registered KUI")), "Custom controls were accepted.");
         const shared = { type: "textField", label: "Shared" };
         check(validateDefinition({ ...first, children: [shared, shared] }).some((error) => error.includes("reuses")), "Reused definitions were accepted.");
         check(validateDefinition({ ...first, children: [{ type: "form", submitAction: "submit", fields: [
           { name: "same", label: "First" }, { name: "same", label: "Second" }
         ] }] }).some((error) => error.includes("unique")), "Duplicate form names were accepted.");
-        check(validateDefinition({ ...first, children: [{ type: "custom", control: "graph", props: { label: "A", invalid: NaN } }] },
-          undefined, undefined, customControls).some((error) => error.includes("JSON-compatible")), "Invalid custom props were accepted.");
         expectError(() => createKuiWorkspace({
-          root, pages: [first], actions, model: { resources: { records: { state: "ready", items: null } } }, customControls
+          root, pages: [first], actions, model: { resources: { records: { state: "ready", items: null } } }
         }), "ready items");
         check(!root.firstChild, "Invalid workspace changed the root.");
-        let failedMountCleanup = 0;
-        const failingPage = { type: "page", id: "failed", title: "Failed", children: [
-          { type: "custom", control: "ok", props: {} },
-          { type: "custom", control: "bad", props: {} }
-        ] };
-        expectError(() => createKuiWorkspace({ root, pages: [failingPage], customControls: {
-          ok: { validate: () => [], mount: () => () => { failedMountCleanup++; } },
-          bad: { validate: () => [], mount: () => { throw new Error("Mount failed"); } }
-        } }), "Mount failed");
-        check(failedMountCleanup === 1 && !root.firstChild, "Failed mount leaked an earlier control or root.");
 
-        const workspace = createKuiWorkspace({ root, pages: [first, second], actions, model, customControls });
-        expectError(() => createKuiWorkspace({ root, pages: [first], actions, model, customControls }), "active workspace");
+        const workspace = createKuiWorkspace({ root, pages: [first, second], actions, model, workspace: {
+          product: "Test Application",
+          onNavigate: (pageId) => { hostEvents.push(`navigate:${pageId}`); },
+          onValueChange: (context) => { hostValues.push(context); },
+          onRender: ({ pageId }) => {
+            check(root.querySelector(`#kui-page-${pageId}`), "Host render callback ran before the page was mounted.");
+            hostEvents.push(`render:${pageId}`);
+          }
+        } });
+        check(hostEvents.join(",") === "render:first", "Initial render did not notify the host.");
+        expectError(() => createKuiWorkspace({ root, pages: [first], actions, model }), "active workspace");
         check(validateDefinition({ type: "constructor" }).some((error) => error.includes("registered KUI")), "Inherited control name was accepted.");
-        const shadow = root.querySelector(".kui-custom-control").shadowRoot;
-        check(mountCount === 1 && shadow.querySelector("button").textContent === "Graph", "Custom control did not mount.");
-        check(getComputedStyle(shadow.host).getPropertyValue("--kui-accent").trim(), "KUI tokens were not inherited.");
-        await customInvoke("silent", { source: "graph" });
-        check(events.includes("silent") && !root.querySelector(".kui-toast"), "Silent action showed feedback.");
-        expectError(() => customInvoke("silent", { pageId: "other" }), "reserved properties");
 
         const repeated = root.querySelectorAll('.kui-input-control input[type="text"]');
         repeated[0].value = "Changed one";
@@ -123,6 +165,8 @@
         repeated[1].value = "Changed two";
         repeated[1].dispatchEvent(new Event("input", { bubbles: true }));
         input('.kui-form input[name="note"]', "Draft");
+        check(hostValues.some(({ node, value, pageId }) =>
+          node.name === "note" && value === "Draft" && pageId === "first"), "Host did not receive an uncommitted form draft.");
         root.querySelector('.kui-combobox input[role="combobox"]').focus();
         input('.kui-combobox input[role="combobox"]', "Bo");
         root.querySelector('.kui-form input[name="note"]').dispatchEvent(new Event("change", { bubbles: true }));
@@ -142,10 +186,7 @@
         await tick();
         check(events.includes("files:2"), "File change callback failed.");
 
-        const oldInvoke = customInvoke;
         workspace.refresh();
-        check(mountCount === 2 && cleanupCount === 1, "Refresh did not remount and clean up.");
-        expectError(() => oldInvoke("silent"), "no longer mounted");
         const restored = root.querySelectorAll('.kui-input-control input[type="text"]');
         check(restored[0].value === "Changed one" && restored[1].value === "Changed two", "Repeated labels shared state.");
         const owner = root.querySelector('.kui-combobox input[role="combobox"]');
@@ -181,29 +222,116 @@
         check(root.querySelector('.kui-form input[name="disabled"]').disabled, "Form disabled state was ignored.");
         check(root.querySelector('.kui-form input[type="file"]').files.length === 2, "File selection was lost.");
         check(root.querySelector('.kui-table-toolbar__search').value === "Beta", "Table search was lost.");
+        const toggle = [...root.querySelectorAll('.kui-toggle input')].find((item) => item.parentElement.textContent.includes("Enabled"));
+        toggle.click();
+        [...root.querySelectorAll("button")].find((item) => item.textContent === "Capture extras").click();
+        check(actionPayload?.controlValues["send-enabled"] === true &&
+          actionPayload.controlValues["upload-field"].map((file) => file.name).join(",") === "one.txt,two.txt",
+          "Checkbox and file snapshots were incorrect.");
+        actionPayload = undefined;
+        [...root.querySelectorAll("button")].find((item) => item.textContent === "Capture disabled").click();
+        check(!actionPayload && [...root.querySelectorAll(".kui-toast")].some((toast) => toast.textContent.includes("disabled")),
+          "Disabled referenced control was not reported.");
         root.querySelector('.kui-form button[type="submit"]').click();
         await tick();
         const submission = events.find((value) => value && typeof value === "object");
         check(submission?.note === "Draft" && submission.choice === "B" && submission.amount === "7" &&
           !("disabled" in submission) && submission.upload.length === 2, "Form submission contract failed.");
+        check(formContext.controlValues["domain-selection"] === "News" && formContext.controlId === "contract-form",
+          "Form action did not include referenced values alongside form values.");
 
         workspace.navigate("second");
+        check(hostEvents.slice(-2).join(",") === "navigate:second,render:second", "Navigation and render callbacks were out of order.");
         check(root.querySelector('.kui-input-control input').value === "Other", "Page input state leaked across pages.");
-        workspace.navigate("first");
+        root.querySelector('.kui-appbar .kui-breadcrumb__link').click();
+        check(root.querySelector('.kui-appbar [aria-current="page"]').textContent === "First",
+          "Application breadcrumb did not return to the first page.");
         check(root.querySelector('.kui-form input[name="note"]').value === "Draft", "Navigation lost draft state.");
-        check(cleanupCount === 3 && mountCount === 4, "Navigation lifecycle failed.");
         expectError(() => workspace.navigate("missing"), "Unknown KUI page");
         expectError(() => workspace.showToast("Message", "unknown"), "tone is not supported");
-        const failedAction = await customInvoke("missing");
-        check(failedAction?.state === "danger" && failedAction.message.includes("No host action"), "Custom action failure was not returned.");
 
         model.resources.records.items = null;
         expectError(() => workspace.refresh(), "ready items");
         expectError(() => workspace.resetState(), "ready items");
         check(root.querySelector('.kui-form input[name="note"]').value === "Draft", "Failed validation removed the page.");
-        model.resources.records.items = [{ name: "Alpha" }, { name: "Beta" }];
+        model.resources.records.items = [
+          { name: "Alpha", url: "http://127.0.0.1:8080/" }, { name: "Beta", url: "https://example.com/service" }
+        ];
 
         const button = (label) => [...root.querySelectorAll("button")].find((item) => item.textContent === label);
+        button("Payload").click();
+        await tick();
+        check(actionPayload?.recordId === "42" && actionPayload.nested.enabled &&
+          actionPayload.action === "payload" && actionPayload.model === model && actionPayload.pageId === "first" &&
+          actionPayload.controlId === "payload-button",
+          "Button payload or host action context was lost.");
+        root.querySelector('button[aria-label="Payload icon"]').click();
+        await tick();
+        check(actionPayload?.recordId === "43" && actionPayload.pageId === "first", "Icon button payload was lost.");
+        actionPayload = undefined;
+        button("Rename domain").click();
+        check(!actionPayload, "Button submitted an invalid required referenced control.");
+        const domain = [...root.querySelectorAll("select")].find((item) => item.options[0]?.value === "News");
+        domain.value = "Technology";
+        const name = [...root.querySelectorAll("input")].find((item) => item.previousElementSibling?.textContent === "Domain name");
+        name.value = "New name";
+        name.dispatchEvent(new Event("input", { bubbles: true }));
+        actionPayload = undefined;
+        button("Use record").click();
+        check(!actionPayload, "Action accepted a table without a selection.");
+        const row = root.querySelector(".kui-table tbody tr");
+        const link = row.querySelector("a");
+        check(link?.href === "https://example.com/service" && link.target === "_blank" &&
+          link.rel.includes("noopener") && link.textContent === "Open service", "Service link was not rendered safely.");
+        link.addEventListener("click", (event) => event.preventDefault(), { once: true });
+        link.click();
+        check(!row.querySelector('input[type="radio"]').checked, "Opening a link selected the row.");
+        row.querySelector("button").click();
+        check(actionPayload?.controlId === "records-table" && actionPayload.item.name === "Beta" &&
+          actionPayload.value === "Beta" && actionPayload.columnKey === "name" && actionPayload.controlValues["domain-name"] === "New name" &&
+          !row.querySelector('input[type="radio"]').checked, "Row button did not dispatch the clicked row independently.");
+        row.querySelector('input[type="radio"]').click();
+        check(actionPayload?.controlId === "records-table" && actionPayload.value === "Beta" &&
+          actionPayload.item.name === "Beta" && actionPayload.controlValues["domain-name"] === "New name",
+          "Table selection did not send its value and referenced values.");
+        actionPayload = undefined;
+        button("Use record").click();
+        check(actionPayload?.controlValues["records-table"] === "Beta", "Action did not receive the selected row key.");
+        workspace.refresh();
+        check(root.querySelector('.kui-table input[type="radio"]').checked, "Table selection was lost on refresh.");
+        actionPayload = undefined;
+        button("Use record").click();
+        check(actionPayload?.controlValues["records-table"] === "Beta", "Refreshed selection could not be read.");
+        model.resources.records.items = [{ name: "Alpha", url: "http://127.0.0.1:8080/" }];
+        workspace.refresh();
+        actionPayload = undefined;
+        button("Use record").click();
+        check(!actionPayload, "A removed table row remained selected.");
+        model.resources.records.items = [
+          { name: "Alpha", url: "http://127.0.0.1:8080/" }, { name: "Beta", url: "https://example.com/service" }
+        ];
+        workspace.refresh();
+        const refreshedDomain = [...root.querySelectorAll("select")].find((item) => item.options[0]?.value === "News");
+        refreshedDomain.value = "Technology";
+        button("Rename domain").click();
+        check(actionPayload?.controlId === "domain-rename" && actionPayload.controlValues["domain-selection"] === "Technology" &&
+          actionPayload.controlValues["domain-name"] === "New name", "Button did not send the live control values.");
+        refreshedDomain.dispatchEvent(new Event("change", { bubbles: true }));
+        check(actionPayload?.controlId === "domain-selection" && actionPayload.value === "Technology" &&
+          actionPayload.controlValues["domain-name"] === "New name", "Change action lost its referenced values.");
+        button("Menu").click();
+        root.querySelector('[role="menuitem"]:last-child').click();
+        check(actionPayload?.controlId === "domain-menu" && actionPayload.controlValues["domain-selection"] === "Technology",
+          "Menu action lost its referenced values.");
+        actionPayload = undefined;
+        root.querySelector('button[aria-label="Delete domain"]').click();
+        check(document.querySelector("dialog[open]"), "Delete confirmation did not open.");
+        refreshedDomain.value = "News";
+        const dialogClosed = new Promise((resolve) => document.querySelector("dialog[open]").addEventListener("close", resolve, { once: true }));
+        document.querySelector('dialog[open] button[type="submit"]').click();
+        await dialogClosed;
+        check(actionPayload?.controlId === "domain-delete" && actionPayload.controlValues["domain-selection"] === "Technology",
+          "Confirmed action did not preserve its click-time value snapshot.");
         button("Message").click();
         await tick();
         check([...root.querySelectorAll(".kui-toast")].some((toast) => toast.textContent === "Completed"), "Action message was not shown.");
@@ -221,20 +349,47 @@
         finishAction({ message: "Too late" });
         await tick();
         check(!root.firstChild && !document.querySelector("dialog[open]"), "Destroy did not clean up.");
-        check(cleanupCount === 5, "Destroy did not clean up custom control.");
-        expectError(() => customInvoke("silent"), "no longer mounted");
         expectError(() => workspace.refresh(), "destroyed");
         workspace.destroy();
         const replacement = createKuiWorkspace({ root, pages: [second] });
         replacement.destroy();
-        const cleanupFailure = createKuiWorkspace({ root, pages: [{ type: "page", id: "cleanup", title: "Cleanup",
-          children: [{ type: "custom", control: "bad", props: {} }] }], customControls: {
-          bad: { validate: () => [], mount: () => () => { throw new Error("Cleanup failed"); } }
-        } });
-        expectError(() => cleanupFailure.destroy(), "cleanup failed");
-        check(!root.firstChild, "Cleanup failure left the root occupied.");
-        const afterFailure = createKuiWorkspace({ root, pages: [second] });
-        afterFailure.destroy();
+        const editorWorkspace = createKuiWorkspace({
+          root,
+          pages: [{ type: "page", id: "documents", children: [{
+            type: "documentEditor", id: "documents-control", label: "Documents",
+            onBrowse: "listDocuments", onOpen: "loadDocument", onSave: "storeDocument"
+          }] }],
+          workspace: { product: "Another application" },
+          actions: {
+            listDocuments: () => ({ entries: [{ name: "example.txt", path: "example.txt", directory: false }] }),
+            loadDocument: ({ path }) => ({ document: { path, text: "original", version: "v1" } }),
+            storeDocument: (context) => { actionPayload = context; return { version: "v2" }; }
+          }
+        });
+        await tick();
+        const editor = root.querySelector(".kui-document-editor");
+        const wrapButton = editor.querySelector('button[aria-label="Wrap text"]');
+        check(wrapButton?.getAttribute("aria-pressed") === "false" &&
+          getComputedStyle(wrapButton).backgroundColor !== getComputedStyle(editor).backgroundColor,
+          "A different application did not receive KUI's styled editor toolbar.");
+        editor.querySelector('[role="treeitem"]').click();
+        await tick();
+        const editorInput = editor.querySelector("textarea");
+        check(editorInput.value === "original", "A different application could not open a document.");
+        editorInput.value = "changed";
+        editorInput.dispatchEvent(new Event("input", { bubbles: true }));
+        [...editor.querySelectorAll("button")].find((item) => item.textContent === "Save").click();
+        await tick();
+        check(actionPayload?.controlId === "documents-control" && actionPayload.path === "example.txt" &&
+          actionPayload.text === "changed" && actionPayload.version === "v1",
+          "A different application did not receive its editor save event.");
+        const splitter = root.querySelector(".kui-document-editor .kui-split-view__separator");
+        splitter.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+        const splitSize = splitter.getAttribute("aria-valuenow");
+        editorWorkspace.refresh();
+        check(root.querySelector(".kui-document-editor .kui-split-view__separator").getAttribute("aria-valuenow") === splitSize,
+          "Document editor split size was lost on refresh.");
+        editorWorkspace.destroy();
         document.querySelector("#test-result").textContent = "PASS";
       } catch (error) {
         document.querySelector("#test-result").textContent = `FAIL: ${error.message}`;

@@ -75,7 +75,7 @@ export function createFileExplorerRenderer({ element, invokeAction }) {
       button.classList.add("is-active");
       button.tabIndex = 0;
       button.setAttribute("aria-selected", "true");
-      if (explorerNode.onSelect) invokeAction({ action: explorerNode.onSelect }, { item });
+      if (explorerNode.onSelect) invokeAction({ action: explorerNode.onSelect, id: explorerNode.id, valueRefs: explorerNode.valueRefs }, { item });
     });
 
     entry.append(button);

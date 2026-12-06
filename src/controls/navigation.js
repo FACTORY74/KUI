@@ -1,8 +1,8 @@
 import { element } from "./dom.js";
 
-export function createNavigationRenderers({ invokeAction, navigate, renderNode, registerCleanup }) {
-  let nextId = 0;
+let nextId = 0;
 
+export function createNavigationRenderers({ invokeAction, navigate, renderNode, registerCleanup }) {
   function renderTabs(node) {
     const wrapper = element("section", "kui-tabs");
     const list    = element("div", "kui-tabs__list");
@@ -119,7 +119,7 @@ export function createNavigationRenderers({ invokeAction, navigate, renderNode, 
       const button = element("button", "kui-menu-button__item", item.label);
       button.type = "button";
       button.setAttribute("role", "menuitem");
-      button.addEventListener("click", () => { close(); invokeAction(item); });
+      button.addEventListener("click", () => { close(); invokeAction({ ...item, id: node.id, valueRefs: item.valueRefs ?? node.valueRefs }); });
       button.addEventListener("keydown", (event) => {
         if (event.key === "Escape") { event.preventDefault(); close(true); }
         if (event.key === "ArrowDown" || event.key === "ArrowUp") {

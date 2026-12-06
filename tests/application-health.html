@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en-GB">
+  <head><meta charset="utf-8"><link rel="stylesheet" href="/src/kui.css"></head>
+  <body>
+    <div id="test-result">RUNNING</div>
+    <div id="kui-app-picker" hidden><label for="kui-app-select">Application</label><select id="kui-app-select"></select></div>
+    <div id="kui-app-status"></div>
+    <main id="kui-root"></main>
+    <script type="module">
+      import "/src/application.js";
+      const waitFor = async (condition, message) => {
+        for (let attempt = 0; attempt < 400; attempt++) {
+          if (condition()) return;
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        throw new Error(message);
+      };
+      const request = async (path, method = "GET") => {
+        const response = await fetch(path, { method });
+        if (!response.ok) throw new Error(`Test request failed: ${path}`);
+      };
+      try {
+        await waitFor(() => document.querySelector("#kui-page-home"), "Showcase did not render.");
+        await request("/tests/health/off", "POST");
+        await request("/tests/health/wait?active=0");
+        await waitFor(() => !document.querySelector("#kui-page-home"), "Stale UI was not retired.");
+        await request("/tests/health/on", "POST");
+        await new Promise((resolve) => setTimeout(resolve, 1200));
+        if ([...document.querySelector("#kui-app-select").options].some((option) => option.value === "showcase")) {
+          throw new Error("Unregistered application returned without registering.");
+        }
+        await request("/tests/health/register", "POST");
+        await request("/tests/health/wait?active=1");
+        await waitFor(() => [...document.querySelector("#kui-app-select").options].some((option) => option.value === "showcase"), "Registered application was not listed.");
+        const select = document.querySelector("#kui-app-select");
+        select.value = "showcase";
+        select.dispatchEvent(new Event("change"));
+        await waitFor(() => document.querySelector("#kui-page-home"), "Recovered UI did not return.");
+        document.querySelector("#test-result").textContent = "PASS";
+      } catch (error) {
+        document.querySelector("#test-result").textContent = `FAIL: ${error.message}`;
+      }
+    </script>
+  </body>
+</html>

@@ -10,8 +10,7 @@
     <main id="test-root"></main>
     <script type="module">
       import { createKuiWorkspace, validateDefinition } from "../src/kui.js";
-      import { controlsPage } from "../src/showcase/pages/controls.js";
-
+      const controlsPage = await (await fetch("../examples/pages/controls.json")).json();
       const wikiExample = controlsPage.children.find((child) => child.title === "Wikipedia-style text")?.children[0];
       if (!wikiExample) throw new Error("Wiki example is missing from the control lab.");
 
@@ -35,6 +34,7 @@
           ] },
           { type: "disclosure", label: "Details", content: { type: "notice", message: "Hidden details" } },
           { type: "loadingState", label: "Loading rows", variant: "skeleton", lines: 3 },
+          { type: "tag", label: "Needs attention" },
           { type: "numberStepper", label: "Amount", value: 1, min: 0, max: 10 },
           { type: "fieldRow", fields: [
             { name: "layout", label: "Layout", control: "select", value: "Compact", options: ["Compact", "Wide"] },
@@ -74,6 +74,21 @@
       try {
         if (validateDefinition(page, new Set(Object.keys(actions)), new Set(["records"])).length) throw new Error("New controls did not validate.");
         createKuiWorkspace({ root: document.querySelector("#test-root"), pages: [page], actions, model });
+        const tag = document.querySelector(".kui-tag");
+        const tagParent = tag.parentElement;
+        tagParent.style.width = "30px";
+        tagParent.style.whiteSpace = "normal";
+        tagParent.style.overflowWrap = "anywhere";
+        const tagText = document.createRange();
+        tagText.selectNodeContents(tag);
+        const textBounds = tagText.getBoundingClientRect();
+        const tagBounds = tag.getBoundingClientRect();
+        if (tagText.getClientRects().length !== 1 || textBounds.right > tagBounds.right) {
+          throw new Error("Tag text wrapped or overflowed its outline.");
+        }
+        tagParent.style.removeProperty("width");
+        tagParent.style.removeProperty("white-space");
+        tagParent.style.removeProperty("overflow-wrap");
         const wiki = document.querySelector(".kui-wiki-content");
         if (!wiki?.textContent.includes("A guide to the control lab") ||
             !wiki.querySelector("strong") || !wiki.querySelector("em") ||
@@ -184,6 +199,30 @@
         if (!values.includes("Changed") || !values.includes("High") || !values.includes(true) || !values.includes("Board") || !values.includes("Bob") || !values.includes("2026-12-18") || !values.includes("2026-12-19")) throw new Error("Input callbacks failed.");
         if (!searches.includes("project") || !uploads.includes("notes.txt") || !runs.includes("run")) throw new Error("Action callbacks failed.");
         if (submissions[0]?.approved !== false || submissions[0]?.review !== "2026-12-18") throw new Error("Form input integration failed.");
+        const toastRoot = document.createElement("div");
+        toastRoot.hidden = true;
+        document.body.append(toastRoot);
+        const toastWorkspace = createKuiWorkspace({
+          root: toastRoot, pages: [{ type: "page", id: "toast-test", children: [] }]
+        });
+        const originalTimeout = window.setTimeout;
+        const expirations = [];
+        window.setTimeout = (handler, delay, ...args) => {
+          if (delay === 4200) { expirations.push(() => handler(...args)); return -expirations.length; }
+          return originalTimeout(handler, delay, ...args);
+        };
+        try {
+          toastWorkspace.showToast("Background save failed.", "danger");
+          expirations.shift()();
+          if (!toastRoot.querySelector(".kui-toast")) throw new Error("A hidden workspace lost its error notification.");
+          toastRoot.hidden = false;
+          expirations.shift()();
+          if (toastRoot.querySelector(".kui-toast")) throw new Error("A visible workspace retained an expired notification.");
+        } finally {
+          window.setTimeout = originalTimeout;
+          toastWorkspace.destroy();
+          toastRoot.remove();
+        }
         document.querySelector('#test-result').textContent = "PASS";
       } catch (error) {
         document.querySelector('#test-result').textContent = `FAIL: ${error.message}`;

@@ -5,7 +5,9 @@ export const colors = [
   "var(--kui-info)",
   "var(--kui-warning)",
   "var(--kui-chart-4)",
-  "var(--kui-chart-5)"
+  "var(--kui-chart-5)",
+  "var(--kui-chart-6)",
+  "var(--kui-chart-7)"
 ];
 
 export function legend(items) {

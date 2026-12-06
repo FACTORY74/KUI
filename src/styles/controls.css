@@ -202,7 +202,7 @@
   height: 24px;
   flex: 0 0 24px;
   object-fit: contain;
-  filter: invert(70%) sepia(50%) saturate(800%) hue-rotate(165deg) brightness(105%) contrast(102%);
+  filter: var(--kui-icon-filter-info);
 }
 
 .kui-signature-panel--accent .kui-signature-panel__icon,
@@ -211,7 +211,7 @@
 }
 
 .kui-signature-panel--warning .kui-signature-panel__icon {
-  filter: invert(73%) sepia(66%) saturate(638%) hue-rotate(337deg) brightness(103%) contrast(102%);
+  filter: var(--kui-icon-filter-warning);
 }
 
 .kui-signature-panel--danger .kui-signature-panel__icon {

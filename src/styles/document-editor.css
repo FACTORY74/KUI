@@ -1,0 +1,248 @@
+body:has(> #kui-root .kui-page--editor:not(.kui-app-workspace[hidden] .kui-page--editor)) {
+  display: flex;
+  height: 100dvh;
+  min-height: 0;
+  flex-direction: column;
+}
+
+body:has(> #kui-root .kui-page--editor:not(.kui-app-workspace[hidden] .kui-page--editor)) > #kui-root {
+  min-height: 0;
+  flex: 1 1 0;
+}
+
+body:has(> #kui-root .kui-page--editor:not(.kui-app-workspace[hidden] .kui-page--editor)) .kui-app-workspace:not([hidden]) {
+  height: 100%;
+  min-height: 0;
+}
+
+body > #kui-root:has(.kui-page--editor:not(.kui-app-workspace[hidden] .kui-page--editor)) .kui-shell {
+  height: 100%;
+  min-height: 0;
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+
+body > #kui-root:has(.kui-page--editor:not(.kui-app-workspace[hidden] .kui-page--editor)) .kui-shell:not(:has(.kui-topbar)) {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+body > #kui-root .kui-page--editor {
+  display: flex;
+  min-height: 0;
+}
+
+body > #kui-root .kui-page--editor > .kui-page__content {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.kui-document-editor {
+  display: grid;
+  min-width: 0;
+  min-height: 65vh;
+  flex: 1 1 0;
+  grid-template-rows: auto minmax(0, 1fr);
+  border: 1px solid var(--kui-border);
+  background: var(--kui-surface);
+}
+
+body > #kui-root .kui-page--editor .kui-document-editor {
+  min-height: 0;
+}
+
+.kui-document-editor__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kui-space-2);
+  padding: var(--kui-layout-spacing);
+  border-bottom: 1px solid var(--kui-border);
+}
+
+.kui-document-editor__save-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--kui-space-2);
+  margin-left: auto;
+}
+
+.kui-document-editor__autosave {
+  display: flex;
+  align-items: center;
+  gap: var(--kui-space-2);
+  color: var(--kui-text-muted);
+}
+
+.kui-document-editor__formatting,
+.kui-document-editor__timestamps,
+.kui-document-editor__wrap-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--kui-space-2);
+}
+
+.kui-document-editor__file-action {
+  border-color: var(--kui-accent);
+  background: color-mix(in srgb, var(--kui-accent) 9%, var(--kui-surface-raised));
+}
+
+.kui-document-editor__choose-folder .kui-icon {
+  width: 20px;
+  height: 20px;
+}
+
+.kui-document-editor__separator {
+  height: 24px;
+  border-left: 1px solid var(--kui-border-strong);
+}
+
+.kui-document-editor .kui-file-explorer__header {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: var(--kui-space-2);
+}
+
+.kui-document-editor__folder {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--kui-text-dim);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kui-document-editor__format {
+  border-color: var(--kui-info);
+  background: color-mix(in srgb, var(--kui-info) 9%, var(--kui-surface-raised));
+  color: var(--kui-info);
+}
+
+.kui-document-editor__timestamps .kui-icon-button {
+  border-color: var(--kui-warning);
+  background: color-mix(in srgb, var(--kui-warning) 9%, var(--kui-surface-raised));
+  color: var(--kui-warning);
+}
+
+.kui-document-editor__wrap-controls .kui-icon-button {
+  border-color: var(--kui-chart-4);
+  background: color-mix(in srgb, var(--kui-chart-4) 9%, var(--kui-surface-raised));
+  color: var(--kui-chart-4);
+}
+
+.kui-document-editor__wrap-controls .kui-icon-button[aria-pressed="true"] {
+  background: var(--kui-chart-4);
+  color: var(--kui-surface);
+}
+
+.kui-document-editor__format:hover:not(:disabled) {
+  border-color: var(--kui-info);
+  background: color-mix(in srgb, var(--kui-info) 18%, var(--kui-surface-raised));
+  color: var(--kui-info);
+}
+
+.kui-document-editor__timestamps .kui-icon-button:hover:not(:disabled) {
+  border-color: var(--kui-warning);
+  background: color-mix(in srgb, var(--kui-warning) 18%, var(--kui-surface-raised));
+  color: var(--kui-warning);
+}
+
+.kui-document-editor__wrap-controls .kui-icon-button:hover:not(:disabled) {
+  border-color: var(--kui-chart-4);
+  background: color-mix(in srgb, var(--kui-chart-4) 28%, var(--kui-surface-raised));
+  color: var(--kui-chart-4);
+}
+
+.kui-document-editor__wrap-controls .kui-icon-button[aria-pressed="true"]:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--kui-chart-4) 85%, var(--kui-white));
+  color: var(--kui-surface);
+}
+
+.kui-document-editor__format .kui-icon {
+  filter: var(--kui-icon-filter-info);
+}
+
+.kui-document-editor__timestamps .kui-icon {
+  filter: var(--kui-icon-filter-warning);
+}
+
+.kui-document-editor__wrap-controls .kui-icon {
+  filter: var(--kui-icon-filter-purple);
+}
+
+.kui-document-editor__wrap-controls .kui-icon-button[aria-pressed="true"] .kui-icon {
+  filter: brightness(0);
+}
+
+.kui-document-editor__body {
+  min-height: 0;
+  height: 100%;
+  border: 0;
+}
+
+.kui-document-editor .kui-document-editor__body {
+  min-height: 0;
+}
+
+.kui-document-editor__body > .kui-split-view__pane {
+  overflow: hidden;
+}
+
+.kui-document-editor__body .kui-file-explorer {
+  min-width: 0;
+  min-height: 0;
+}
+
+.kui-document-editor__body.is-stacked > .kui-split-view__separator {
+  height: 5px;
+}
+
+.kui-document-editor__body > .kui-split-view__separator:hover,
+.kui-document-editor__body > .kui-split-view__separator:focus-visible {
+  background: color-mix(in srgb, var(--kui-white) 45%, black);
+}
+
+.kui-document-editor .kui-file-tree {
+  flex: 1 1 0;
+  align-content: start;
+  overflow-y: auto;
+}
+
+.kui-document-editor__main {
+  display: grid;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.kui-document-editor__title {
+  padding: var(--kui-space-2) var(--kui-layout-spacing);
+  color: var(--kui-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.kui-document-editor__input {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  resize: none;
+  border-radius: 0;
+  font-family: var(--kui-font);
+  line-height: 1.5;
+  tab-size: 4;
+}
+
+.kui-document-editor__input:focus,
+.kui-document-editor__input:focus-visible {
+  outline: none;
+}
+
+.kui-document-editor .kui-file-tree__button[aria-selected="true"] {
+  border-left-color: var(--kui-accent);
+  background: color-mix(in srgb, var(--kui-accent) 9%, transparent);
+  color: var(--kui-accent);
+}
+

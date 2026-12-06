@@ -6,491 +6,260 @@ KUI is the shared user-interface platform for customer products. It provides a c
 accessible and branded experience across browser, mobile-web and future platform
 adapters, while leaving customer domain logic and services where they belong.
 
-## Current implementation and target
+## Current application architecture
 
-The runnable implementation is a dependency-free browser renderer with one baked-in dark
-workbench style. `src/control-registry.js` defines each public node's properties,
-renderer selection and specialised validation. `src/schema.js` walks definitions,
-`src/kui.js` composes the workspace, and `src/shell.js` renders its chrome. The controls
-under `src/controls/` are split by responsibility, with a dedicated line chart and
-shared chart helpers. CSS is grouped by control family under `src/styles/`, while
-`src/styles/tokens.css` owns colour and spacing values. The showcase under
-`src/showcase/` is a host example. `py -3 tools/check.py` checks registration, imports
-and literal colours; the browser smoke page checks key interactions at desktop and
-narrow widths. Broader accessibility automation remains work for the delivery roadmap.
-Applications can register custom controls with validated properties and Shadow DOM
-mount/cleanup hooks; the browser runtime also owns workspace teardown and per-page
-input state. Shadow DOM is a styling boundary, not a JavaScript security boundary.
+KUI is a standalone local application: `kui_server.py` serves the UI and an AppID-scoped
+REST API on an IPv4 loopback address. Applications register versioned JSON definitions, data and a
+local callback URL. KUI keeps connected registrations and models in memory, renders the declared KUI
+controls, and posts events containing the AppID, page ID, control ID, action and event
+data to the owning application. Callback results can replace the model and provide
+feedback. The browser refreshes registered definitions and data while open.
+Application switching keeps each workspace and its controls alive in the current tab,
+including unsaved editor state and background autosave. Browser reload or close ends
+that in-memory session; editor leave guards still protect unsaved documents. A changed
+or disconnected application may need confirmation before its workspace is discarded.
+KUI checks callback URLs once per second and removes applications and their models
+after three consecutive failed checks. Applications register explicitly on startup;
+they must register again after a disconnection or KUI restart. KUI does not discover
+or retain offline applications.
 
-The package architecture, TypeScript/React adapter, CLI, generated schemas and release
-gates described later in this document are target capabilities, not current features.
-KUI has one approved visual style. Customer skinning is outside its contract.
+The application picker includes a built-in KUI administration dashboard. It shows
+application health, callback addresses, REST endpoints and HTTP byte totals with
+one-second throughput. The server keeps 60 completed per-endpoint bandwidth buckets
+in memory for the dashboard's rolling chart. Listener settings are saved for restart and restricted to
+IPv4 loopback addresses until network access and authentication are designed.
 
-KUI is a **product platform**, not a copied stylesheet. It owns the design language,
-component behaviour, composition contracts, quality gates and supported upgrade path.
-It must make the approved path faster than bespoke pages, and make visual divergence
-deliberate, reviewable, measurable and reversible.
+The API currently has no authentication and is intended only for a trusted local
+environment. Business logic remains in the connected application. KUI owns all visual
+controls; custom controls and application-provided CSS are not supported. The existing
+showcase is the separate example application in `examples/showcase.py`, with its
+configuration in `examples/showcase.json` and page definitions in `examples/pages/`.
 
-## Architectural decisions
+The versioned `src/control-manifest.json` supplies control and field properties to both
+the server and browser. The browser registry maps controls to renderers and validators.
+The server checks registration structure and date picker properties; additional
+specialised validation runs in the renderer. Page padding,
+row and stack gaps, and panel-body padding and gaps share `--kui-layout-spacing`;
+control-internal spacing is separate. See [README.md](README.md) for the API and
+startup commands.
 
-| Decision | Rationale |
-| --- | --- |
-| Web and mobile web are first-class targets | A responsive, installable web application reaches desktop, tablet and phone without separate UI implementations. |
-| The KUI core is renderer-neutral | Schemas, tokens, action contracts and validation work independently of React, Python or a native UI toolkit. |
-| TypeScript + React is the reference adapter | It gives the first delivery team a productive implementation without making React part of KUI's public schema. |
-| Python services remain host-owned | Python applications expose or consume REST APIs; KUI renders their state and calls named operations, but never owns business rules. |
-| REST is contract-first | OpenAPI definitions, generated clients and common error/pagination conventions prevent every project inventing another integration style. |
-| Code-first precedes remote configuration | Page definitions live in source control until secure remote authoring and publishing controls exist. |
-| Native mobile is an adapter, not a promise | KUI prepares semantic contracts for native implementations but claims parity only after an adapter is certified. |
+The `kui_service/` package separates the contract, store, callback transport and HTTP
+routes. On the browser side, `src/application-api.js` handles transport and
+serialization, `src/application.js` synchronizes registered applications, and
+`src/workspace-renderers.js` assembles the renderers used by `src/kui.js`.
 
-## Principles
+## Integrating an application
 
-- **Opinionated defaults, deliberate extensions.** Teams get responsive, accessible
-  pages with little configuration. Exceptions are explicit and time-bound.
-- **Configuration for repetition, code for novelty.** Standard forms, lists, details
-  and shells may be declared as data. Specialised workflows use public components or
-  approved extensions; a schema must not become a programming language.
-- **Contracts before implementations.** Tokens, schemas, REST operations, events and
-  adapters are versioned public contracts. Applications never import KUI internals.
-- **Accessible and mobile-ready by construction.** Keyboard, touch, screen-reader,
-  focus, contrast, localisation and small-screen behaviour are component requirements.
-- **One KUI style through tokens.** KUI owns semantic values and component geometry;
-  host page definitions cannot supply colours, classes or arbitrary CSS.
-- **Host-owned data and authorisation.** KUI displays state and emits intent. The host
-  application and its APIs own business decisions, permissions and persistence.
-- **Observable composition.** Rendered pages report KUI/schema versions and approved
-  extension keys without reporting sensitive application data.
+An application registers a JSON definition with `PUT /api/apps/{appId}` and runs a
+local HTTP callback service. The callback URL must accept both health-check `HEAD`
+requests and event `POST` requests. KUI owns the interface; the application owns its
+data, validation rules and domain operations. See [README.md](README.md) for the full
+registration and callback contract and [the showcase](examples/showcase.py) for an
+example application.
 
-## Scope and non-goals
+### Icons
 
-KUI supplies the application shell, layout primitives, controls, feedback and data
-patterns, tokens, schemas, adapter contracts and developer tooling.
+Use the `icon` name from the [icon catalogue](docs/icons.md), rather than an asset
+path, for `iconButton` controls and signature panels and their actions. KUI resolves
+the image internally. Give each icon button a descriptive `label` for its tooltip
+and accessible name, independent of the icon's name.
 
-KUI does not own Python services, databases, REST endpoint implementations, customer
-business rules or API authorisation. UI visibility is never a security control. KUI also
-does not promise a pixel-identical native mobile experience before a native adapter is
-implemented and certified.
+### Control identity and events
 
-## Platform model
+- Give every registered control and form field a non-empty `id`, unique across the
+  application. Each page also needs its own unique page `id`. IDs are defined in the
+  registration JSON; they are not generated from labels or HTML element IDs.
+- List action names in the application's `actions` array and associate each action
+  with its control, for example a button's `action` or an input's `onChange`. When
+  a named action runs, the callback receives `appId`, `pageId`, `controlId` and
+  `action`, plus data specific to that event. KUI checks that the action belongs to
+  that control on that page.
+- `controlId` identifies the control that raised the action. A form submission uses
+  the form's ID; a field's `onChange` uses the field's ID. Menu items, panel header
+  actions and table row buttons use their owning control's ID.
+- A select's `onChange` supplies its selected `value`. A text field's `onChange`
+  supplies its value on the browser's change event, not on every keystroke. Local
+  interactions and native validation do not necessarily call the application.
+  Returned `message` and `state` produce KUI feedback; they are not inline
+  per-field validation messages.
 
-```text
-Customer product
-  |- Python or other services, REST APIs, business rules and authorisation
-  |- OpenAPI contracts and generated API clients
-  |- Host state, action handlers and approved page definitions
-  `- Web/mobile-web app or future platform adapter
-                              |
-                              v
-KUI adapter boundary
-  |- Renderer and component registry for the target platform
-  |- Accessibility, responsive layout, focus and gesture implementations
-  `- Maps named KUI actions to host operations
-                              |
-                              v
-KUI core (platform-neutral)
-  |- JSON Schema validation and page-definition migration
-  |- Binding evaluator, action/result contracts and registry interfaces
-  |- Token manifests and extension manifests
-  `- Shared test fixtures and conformance specifications
-                              |
-                              v
-KUI foundation
-  |- Semantic design tokens, icons and content conventions
-  |- Component specifications and quality baselines
-  `- CLI, lint rules, generators and visual/a11y test tooling
-```
+### Document editor
 
-The core must not import browser DOM APIs, React, CSS or a visual component package.
-An adapter owns rendering. This prevents a React implementation choice from becoming a
-requirement for another web framework, a Python-hosted application or native mobile.
+`documentEditor` is a rich first-party control with a lazy folder tree, Save, line
+formatting, local date and time insertion and an optional idle autosave. These insert
+at the cursor or replace the selection, in `YYYY-MM-DD` and 24-hour `HH:MM:SS` format.
+The Wrap text button toggles visual line wrapping without changing file contents;
+wrapping is disabled initially. Indent adds four spaces per selected line; Outdent
+removes up to four leading spaces or one tab. Toolbar edits participate in native text undo.
+Define a unique `id`, `label`, `onBrowse`,
+`onOpen` and `onSave`; register all three actions. The callbacks receive the editor
+control ID and:
 
-### Packages and dependency direction
+- Browse: `path` is the folder's relative path (empty for the root). Return `entries`,
+  each with text `name`, text `path` and boolean `directory`.
+- Open: `path` identifies a file. Return `document` with its `path`, `text`, and an
+  opaque non-empty `version`.
+- Save: `path`, `text` and `version` identify the edited content and the version that
+  was opened. Verify the version before writing and return the new `version`. Return
+  a danger result with a message for errors; failed saves retain unsaved text.
 
-Use a monorepo for coordinated development and semantically versioned published packages
-for consumption. Enforce the listed dependency direction in workspace and release tools.
+Applications may also register `onBrowseFolders` to enable KUI's folder selector. It
+receives `path` (null for the initial folder) and returns `path`, `parent` (null at
+the root), and `entries` with `name` and absolute `path` strings. For this option,
+root Browse responses must include the current absolute `folder` alongside `entries`.
+KUI sends `folder` with subsequent Browse, Open and Save events, so the application
+can scope relative file paths independently for each editor. The Notepad example permits all local
+folders and exposes local drives above a Windows drive root. The folder is changed
+only after a successful Browse, with confirmation before discarding unsaved edits.
 
-| Package | Responsibility | May depend on |
-| --- | --- | --- |
-| `@kui/tokens` | Baked-in token source and generated CSS/JSON/types | nothing |
-| `@kui/icons` | Approved icon assets and metadata | `@kui/tokens` |
-| `@kui/schema` | Page, action, extension and REST-binding JSON Schemas | nothing |
-| `@kui/core` | Validation, migrations, binding evaluator and renderer interfaces | `@kui/schema` |
-| `@kui/web-components` | Accessible responsive web controls and application shell | tokens, icons |
-| `@kui/react` | React bindings and renderer for web components | core, schema, web components |
-| `@kui/rest` | OpenAPI client conventions, operation adapters and test doubles | schema |
-| `@kui/cli` | Validation, generation, inspection and migration commands | core, schema |
-| `@kui/eslint-config` | Import, styling and page-definition lint rules | tooling only |
-| `@kui/testkit` | Fixtures, selectors and accessibility/visual helpers | public KUI packages |
-| `@kui/showcase` | UI-only examples, documentation and visual baselines | public KUI packages |
+The control asks before discarding changes when closing or switching files, warns before leaving
+the browser, and provides a workspace leave guard for application switching.
+Autosave is off initially and fires after the chosen period without editing. The
+separate [notepad example](examples/notepad/notepad.py) shows a local file implementation.
+The editor is grouped with KUI's first-party rich controls rather than the rendering
+primitives, and its toolbar styling is KUI-owned. It is available to any application
+that registers a `documentEditor`; the toolbar colours are not standalone button options.
+In the KUI application shell, a page whose only child is a document editor fills the
+available window; its file tree and text area scroll independently. The divider between
+them uses KUI's split view and supports pointer and arrow-key resizing.
 
-`@kui/web-components` is the initial visual implementation, so non-React web hosts have
-a stable integration point. A future native adapter implements the same schema, token
-and conformance contracts but does not consume browser components.
+### Working with multiple values
 
-## Foundation: tokens, style and content
+Add `valueRefs` to an action-bearing control to explicitly request a snapshot of
+other value controls on the **same page**. When the action is invoked, KUI sends
+`controlValues`, an object keyed by control **ID**, alongside the event's usual
+fields. Nothing is collected automatically: list only the values the action needs.
+The array must be non-empty, contain unique IDs, and reference valid value controls.
+Both registration and browser validation check these references.
 
-Tokens own the palette, typography and spacing scale. Component CSS may define fixed
-geometry needed by KUI controls. Page definitions cannot supply visual values.
-Page padding, row and stack gaps, and panel-body padding and gaps share the single
-`--kui-layout-spacing` token at all viewport widths. Control-internal spacing is separate.
+Supported values are text fields, selects, searchable selects, search fields,
+checkboxes, switches, radio groups, date pickers, number steppers, file pickers,
+form fields of those types, and tables with `selectionKey`. Text, select, radio,
+date and stepper values are strings; checkboxes and switches are booleans. A file
+picker yields a file object or `null`, or an array of files when `multiple` is set;
+files are serialized as described in the README. A table yields the selected row's
+key string. Calendar and file-explorer selections are delivered by their own selection
+actions, but cannot currently be referenced as values. A missing, disabled or invalid
+referenced control, or a table with no selection, prevents the action and reports
+feedback. Required inputs are validated
+using their native validation rules. Snapshots are taken before confirmation opens;
+cancelling confirmation sends no action.
 
-```css
-:root {
-  --kui-bg:                 #0a0d12;
-  --kui-surface:            #10151d;
-  --kui-text:               #d0d8e5;
-  --kui-accent:             #56ef91;
-  --kui-layout-spacing:     12px;
-  --kui-space-2:            8px;
-  --kui-radius:             2px;
-  --kui-font:               "Cascadia Mono", "Roboto Mono", Consolas, monospace;
-}
-```
+`valueRefs` works with buttons, icon buttons, form submissions, input change,
+search and upload actions, panel header actions, menu and signature-panel actions,
+file-explorer selections, calendar selections, table row buttons and selectable-table actions. For menu
+items and signature-panel actions an item's `valueRefs` overrides its parent's.
+Buttons can also send fixed `payload` fields; `payload.controlValues` is reserved
+when using `valueRefs`. Existing form submissions still send `values` keyed by field
+**name**, excluding disabled fields, in addition to any `controlValues`. A form
+has one `submitAction` and performs native form validation.
 
-The current source of truth is `src/styles/tokens.css`. A future structured token source
-may generate CSS custom properties, JSON and typed bindings. Literal colours belong only
-in the token source; component code uses semantic tokens for colours and shared values.
-
-KUI publishes one token set. Applications cannot substitute a customer theme or alter
-component markup, interaction semantics or accessibility thresholds. Changes to the
-palette and geometry are reviewed in KUI and released to every consuming project.
-
-All user-facing text is a message key or a host-supplied, localised string. Components
-support right-to-left layout, locale-aware dates/numbers, dynamic text expansion and
-pluralisation. A component must not depend on an English label's width or word order.
-
-## Component and platform conformance model
-
-Each control has a platform-neutral specification and one or more implementations. The
-specification records semantic role, input/output states, keyboard behaviour, touch
-behaviour, screen-reader announcements, responsive behaviour and automation hooks.
-
-Every public implementation must provide:
-
-- typed APIs and a JSON-schema representation when it can be declared;
-- documented loading, empty, disabled, invalid and error states;
-- WCAG 2.2 AA evidence, keyboard tests and appropriate screen-reader verification;
-- touch targets, safe-area behaviour and small-screen baselines where applicable;
-- dark and forced-colours visual baselines;
-- stable `data-kui` and `data-kui-id` hooks on web implementations; and
-- unit, interaction, accessibility, responsive and visual-regression coverage.
-
-Initial families are shell/navigation, inputs, actions, data display, feedback and
-layout. Ship complex productivity controls—ribbon, spreadsheet-style grid, calendar and
-splitter—only after their keyboard, touch and performance contracts are mature.
-
-Components expose intentional variants, for example:
-
-```ts
-type ButtonAppearance =
-  | "primary"
-  | "secondary"
-  | "subtle";
-```
-
-They do not accept arbitrary padding, font, colour or DOM overrides.
-
-## REST and Python integration
-
-KUI standardises how clients integrate with REST APIs; it does not prescribe whether a
-service is Python, .NET, Java or another language. Python services should expose
-versioned OpenAPI descriptions alongside their implementation. Python applications
-consuming services use generated or contract-validated clients in the same way as web
-hosts.
-
-### REST contract rules
-
-- Every endpoint has an OpenAPI operation ID, request/response schemas and examples.
-- Generate typed clients for TypeScript and Python from the same contract; hand-written
-  HTTP calls need an explicit, reviewed exception.
-- Use a common error format based on RFC 9457 Problem Details, including a stable error
-  code, correlation ID and field-level validation errors where relevant.
-- Adopt one documented pagination model (cursor pagination by default) and shared
-  filtering/sorting conventions for collection operations.
-- Version APIs compatibly; additive fields are preferred, breaking changes require a
-  new version and deprecation window.
-- Send credentials, tenancy and correlation context through the host's approved HTTP
-  client. UI schemas never contain access tokens, arbitrary URLs or secrets.
-
-The host registers named resource and action providers. A page definition refers to an
-operation key, never directly to an HTTP URL. Authentication, retries, offline policy and
-service routing therefore remain under host control.
-
-```text
-Page definition -> named operation -> host REST provider -> generated client -> API
-       |                  |                    |                   |
-       `-- loading/error/empty state ----------'                   `-- OpenAPI
-```
-
-Each provider returns a normalised state: `idle`, `loading`, `ready`, `empty`,
-`validationError`, `failure` or `offline`. It supports cancellation, correlation IDs
-and retry metadata. The adapter maps these to consistent KUI feedback components.
-
-Use a backend-for-frontend or API gateway where a mobile/browser app would otherwise
-need to combine private services, reshape data excessively or expose unsuitable service
-contracts. Do not make the browser orchestrate privileged service-to-service work.
-
-## Declarative page contract
-
-The page definition is JSON-compatible, versioned and validated at build time and
-runtime. It describes KUI composition, data bindings and named host operations; it
-cannot carry executable JavaScript. Initially definitions live in source control and are
-deployed with the host application.
+For example, register `domain.create`, `domain.rename` and `domain.delete` in
+`actions`, provide this model resource:
 
 ```json
 {
-  "$schema":        "https://kui.example/schemas/page/v1.json",
-  "id":             "customer-list",
-  "title":          { "message": "customers.title" },
-  "layout": {
-    "type":         "page",
-    "header": {
-      "type":       "commandBar",
-      "items": [
-        {
-          "type":       "button",
-          "id":         "newCustomer",
-          "label":      { "message": "customers.new" },
-          "icon":       "add",
-          "appearance": "primary",
-          "action":     "customer.create"
-        }
-      ]
-    },
-    "content": {
-      "type":        "table",
-      "id":          "customers",
-      "resource":    "customers.search",
-      "emptyState":  "customers.empty",
-      "columns": [
-        { "key": "name",   "header": "customers.column.name",   "sortable": true },
-        { "key": "status", "header": "customers.column.status", "cell": "statusBadge" }
-      ],
-      "onRowInvoke": "customer.open"
-    }
+  "resources": {
+    "domains": { "state": "ready", "items": [{ "id": "domain-42", "name": "News" }] }
   }
 }
 ```
 
-Bindings use a deliberately small, specified expression grammar for path lookup,
-boolean logic and basic comparisons. They cannot invoke functions, mutate state, access
-globals or interpolate HTML. Maximum nesting, expression length and evaluation cost are
-validated to avoid unreliable or abusive definitions.
-
-The schema explicitly models:
-
-- visibility, enabled state and feature availability as presentation rules only;
-- loading, empty, error, offline and retry states for every resource-bound node;
-- cursor pagination, sort and filter inputs for collection controls;
-- controlled form values, synchronous/async validation, dirty state, submission result
-  and unsaved-change navigation guard;
-- locale message keys and rich text only through a sanitised, dedicated component; and
-- responsive choices from a documented set, such as a table becoming a card list.
-
-The host owns domain state. KUI owns only transient UI state such as overlay position,
-focus restoration and an input's uncommitted value. Actions receive a typed event and
-abort signal, then return the normalised result contract described above.
-
-### Remote definition publishing, later
-
-Remote/CMS delivery is a Phase 4 capability. Before enabling it, provide tenant
-isolation, author/publisher roles, approval workflow, immutable revisions, audit trail,
-rollback, integrity validation, allow-listed keys, payload limits and staged rollout.
-An invalid or unknown future schema version is rejected safely.
-
-## Extension model
-
-Most work uses standard components or declared pages. KUI permits two controlled
-extension types:
-
-1. **Composite component.** A reusable composition of public KUI components, registered
-   under a namespaced key such as `acme.invoiceSummary` with its own schema and tests.
-2. **Custom renderer.** A specialised visual surface, such as geographical planning,
-   registered behind an approved schema node. It uses KUI tokens and standard loading,
-   error, focus and telemetry semantics; it is not a route for rebuilding basic controls.
-
-Every extension is a versioned package and has a manifest checked in CI:
+Then put this panel in the page's `children`:
 
 ```json
 {
-  "key":                  "acme.invoiceSummary",
-  "package":              "@acme/kui-invoice-summary",
-  "version":              "2.3.0",
-  "kuiRange":             "^1.4.0",
-  "owner":                "Billing Platform",
-  "approvedNodes":        ["acme.invoiceSummary"],
-  "securityReview":       "SEC-1427",
-  "accessibilityReview":  "A11Y-891",
-  "reviewBy":             "2027-06-30",
-  "justification":        "Domain-specific tax reconciliation view"
+  "type": "panel", "id": "manage-domains", "title": "Manage domains",
+  "children": [
+    { "type": "table", "id": "domains-table", "label": "Domains",
+      "resource": "domains", "selectionKey": "id",
+      "columns": [{ "key": "name", "header": "Domain" }] },
+    { "type": "textField", "id": "domain-name", "label": "Name", "required": true },
+    { "type": "controlRow", "id": "domain-actions", "children": [
+      { "type": "button", "id": "domain-create", "label": "Create", "action": "domain.create",
+        "valueRefs": ["domain-name"] },
+      { "type": "button", "id": "domain-rename", "label": "Rename", "action": "domain.rename",
+        "valueRefs": ["domains-table", "domain-name"] },
+      { "type": "button", "id": "domain-delete", "label": "Delete", "action": "domain.delete",
+        "confirm": "Delete the selected domain?", "valueRefs": ["domains-table"] }
+    ] }
+  ]
 }
 ```
 
-CI rejects unregistered keys, incompatible versions, expired reviews and missing
-evidence. The runtime allows only standard or allow-listed extension keys. Extension
-packages are pinned by lockfiles and supply-chain policy; a manifest never fetches code
-from an arbitrary URL.
+With `domain-42` selected and `World` entered, Rename sends:
 
-## Enforcing the common UI
-
-Enforcement is layered around an excellent supported path, not merely prohibition.
-
-| Layer | Guardrail | Outcome |
-| --- | --- | --- |
-| Public APIs | Applications import only published `@kui/*` entry points | No dependence on internals |
-| Styling | Lint covers CSS, CSS-in-JS, inline styles, SVG attributes and third-party wrappers; token-source and approved calculation exceptions are explicit | No silent visual bypass |
-| Composition | CLI validates schemas, messages, resource/action keys and expression limits | Invalid pages fail before release |
-| Registry | Production adapters load only standard or allow-listed nodes | Unreviewed UI cannot silently appear |
-| CI | Required unit, interaction, responsive, a11y, visual and REST-contract checks | Regressions are caught consistently |
-| Review | CODEOWNERS protects tokens, schemas, core components and extension allow-list | Platform owners review high-impact changes |
-| Release | Compatibility tests, lockfile/supply-chain checks and migration reports | Upgrades are predictable |
-| Runtime evidence | Privacy-safe version/extension telemetry | Compliance and upgrade status are measurable |
-
-`kui create page`, editor autocomplete, copyable showcase examples, generated REST
-stubs and codemods make the compliant path quick. Lint errors state the supported
-alternative and offer safe fixes where feasible. There is no global CSS, `!important`
-or arbitrary style-override escape hatch in product applications.
-
-## Accessibility, mobile, performance and reliability
-
-KUI targets WCAG 2.2 AA for supported controls and its baked-in style. Automated checks include axe
-and keyboard tests; manual checks cover screen-reader announcements and complex patterns
-such as grids, menus and dialogs.
-
-The web implementation is mobile-first: responsive layouts use named tokenised
-breakpoints, controls meet the agreed touch-target minimum, and components handle safe
-areas, virtual keyboards, reduced motion and pointer/keyboard input. Mobile web is
-tested on the agreed browser/device matrix, including constrained network and
-offline/reconnect scenarios.
-
-Set and enforce budgets for initial JavaScript, CSS, image/icon payload, route load time
-and interaction responsiveness. Heavy controls are route- or feature-loaded; the shell,
-forms and core navigation remain small. Server-rendered hosts declare whether a route is
-SSR, hydrated or client-only, and provide a usable pre-hydration state.
-
-Treat page definitions as untrusted input even when they normally originate in source
-control: validate schema, limit nesting/payload size and render registered nodes only.
-Use a restrictive Content Security Policy. Escape text by default and permit rich text
-only through a sanitised component. Emit structured errors with page/schema/component
-identifiers and correlation IDs, never sensitive model values. Section-level error
-boundaries prevent one failed extension from blanking the application shell.
-
-Telemetry is opt-in where required, minimised, documented and free of user-entered or
-business data. Retention, access and deletion rules follow the host product's privacy
-policy.
-
-## Versioning, ownership and change management
-
-KUI uses semantic versioning. Component APIs, schemas, token names, events, selectors,
-REST operation conventions and adapter conformance behaviour are public contracts.
-Breaking changes require a major release, migration guide and codemod where practical.
-
-The runtime supports the current schema version and one previous major version during a
-published migration window. Every release includes a changelog, compatibility matrix,
-upgrade guide and visual-diff report.
-
-| Role | Accountable for |
-| --- | --- |
-| KUI product owner | Roadmap, adoption metrics and prioritisation |
-| Design-system owner | Tokens and visual standards |
-| Engineering maintainers | Release train, adapters, performance and reliability |
-| Accessibility owner | Conformance policy and review evidence |
-| API standards owner | OpenAPI conventions, generated clients and REST compatibility |
-| Extension review board | Exception approval, expiry and recurring-gap triage |
-| Customer project owner | Host integration, API authorisation and timely upgrades |
-
-## Showcase: productivity-suite examples
-
-`@kui/showcase` is documentation, a visual contract and a safe demonstration app. It
-uses static data only—no customer services or business logic—and demonstrates familiar
-productivity patterns without copying Microsoft branding, icons, labels, layouts or
-interaction details.
-
-| Example page | KUI capability demonstrated |
-| --- | --- |
-| Home / recent documents | Shell, navigation, cards, loading and empty states |
-| Document workspace | Command bar, contextual tabs, split buttons, status and dialogs |
-| Workbook-style data view | Data grid, formula input, selection, side pane and menus |
-| Mail workspace | List-detail layout, search, filters, preview and attachments |
-| Calendar | Date navigation, agenda/grid views, forms and reminders |
-| Settings | Grouped forms, validation, toggles, confirmation and audit notices |
-| Admin users | Table, cursor pagination, bulk actions, permission display and drawers |
-
-Each page links to the exact component API, schema fragment, REST test double and
-accessibility notes. It includes density, RTL, touch-target and accessibility
-inspection modes. Desktop and mobile screenshots form the visual-regression suite.
-
-## Developer workflow
-
-1. Start with a showcase pattern or run `kui create page`.
-2. Define the page in source control with generated schema autocomplete.
-3. Generate or consume a contract-validated REST client, then register named host
-   resources and actions.
-4. Bind page nodes to those named providers and message keys.
-5. Run validation, component tests, REST-contract tests, accessibility checks,
-   responsive/device tests and visual-regression checks.
-6. Submit an extension only with its reviewed manifest and evidence.
-
-```text
-kui create page customer-list
-kui openapi validate openapi/customer-api.yaml
-kui validate src/pages/customer-list.page.json
-kui inspect src/pages/customer-list.page.json
-kui migrate --from 1 --to 2 src/pages
+```json
+{
+  "appId": "example",
+  "pageId": "domains",
+  "controlId": "domain-rename",
+  "action": "domain.rename",
+  "controlValues": { "domains-table": "domain-42", "domain-name": "World" }
+}
 ```
 
-`kui inspect` should report component and extension inventory, schema versions, named REST
-operations and token dependencies. It would enable a useful per-project UI audit.
+Table selection is opt-in. `selectionKey` names a property containing a unique,
+non-empty string in every ready resource row. Selecting a row is local unless the
+table also names an `onSelect` action, which receives `value` (the key) and `item`
+(the row). Selection survives model refreshes while the key remains present, and
+clears if the row disappears or the workspace is reset or recreated. Filtering and
+paging do not clear it. A loading or unavailable resource cannot supply a selected
+value until it becomes ready again.
 
-## Delivery roadmap
+### Table row links and actions
 
-### Phase 0 — ratify contracts and pilot
+Tables can include a service link or an action button in each row. For example, with
+`model.resources.services` containing:
 
-Choose the reference web stack, browser/device support matrix, OpenAPI/error/pagination
-standards, token source format, owners and a representative pilot product.
+```json
+{
+  "state": "ready",
+  "items": [{ "id": "svc-1", "name": "Search", "url": "http://127.0.0.1:8080/" }]
+}
+```
 
-### Phase 1 — foundations and standard web UI
+use this table and register `service.inspect` in the application's `actions`:
 
-Deliver tokens, icons, web shell, layout primitives, common inputs/actions/
-feedback, OpenAPI client conventions, documentation, code generators, lint rules and
-a11y/visual/REST-contract pipelines. Build standard pages with components, not the
-declarative runtime.
+```json
+{
+  "type": "table", "id": "services-table", "label": "Services", "resource": "services",
+  "columns": [
+    { "key": "name", "header": "Service" },
+    { "key": "name", "header": "Open", "cell": "link", "hrefKey": "url", "label": "Open" },
+    { "key": "id", "header": "Action", "cell": "button", "label": "Inspect", "action": "service.inspect" }
+  ]
+}
+```
 
-### Phase 2 — declarative standard workflows
+The link opens the row's `url` in a new tab without a callback. Set `target` to
+`"_self"` to replace the current application tab instead. Every ready row must provide
+an absolute HTTP or HTTPS URL without credentials; invalid URLs prevent the table from
+being accepted or rendered. A link's `label` is optional and defaults to the column's
+value. Row buttons require a `label` and registered `action`, and may
+also specify `confirm` and `valueRefs`. Clicking Inspect sends:
 
-Deliver the renderer-neutral core, versioned schemas, React adapter, validator and CLI.
-Use source-controlled definitions for simple forms, lists and detail pages. Build Home,
-Settings and Admin Users showcase pages from schemas.
+```json
+{
+  "appId": "example", "pageId": "services", "controlId": "services-table",
+  "action": "service.inspect", "columnKey": "id", "value": "svc-1",
+  "item": { "id": "svc-1", "name": "Search", "url": "http://127.0.0.1:8080/" }
+}
+```
 
-### Phase 3 — productivity patterns and mobile hardening
+`controlId` is the table's ID, `columnKey` identifies the column, and `item` is
+the clicked row. A button or link does not change table selection or emit `onSelect`.
+The application must validate the row and perform its own action.
 
-Add mature command bars, split panes, complex data patterns and productivity-suite
-examples. Validate mobile-web performance, offline behaviour and device accessibility.
-Only then define a native-adapter conformance plan if products need it.
+### Callback ordering
 
-### Phase 4 — governed remote composition and broad adoption
+One configured action produces one callback; local selection need not produce one.
+A separately configured input `onChange` may also fire as focus leaves the input,
+so do not depend on callback ordering: use the button's snapshot. The application
+must authorize and validate every operation, preserve associated feeds and articles
+on rename, and return or publish an updated model after changes. KUI does not add
+these actions to an existing application automatically.
 
-Enable remotely published page definitions only after publishing controls are complete.
-Pilot migration, publish codemods and make KUI/REST contract validation required CI for
-new customer UI work.
+## Historical proposal
 
-## Success measures
-
-- At least 80% of rendered UI nodes in adopting products are standard KUI components.
-- No production page contains an unapproved or expired extension.
-- Every supported component meets accessibility and visual-baseline gates.
-- A standard API-backed data-entry page can be generated, completed and reviewed within
-  one working day.
-- Median page delivery time, extension count/age, accessibility escape rate,
-  visual-regression failure rate and KUI upgrade lag are reported per project.
-- Supported mobile-web routes meet agreed payload and interaction performance budgets.
-- REST contract-breaking changes are detected in CI before consumer release.
-
-## Decisions to ratify before implementation
-
-1. Confirm the first web stack, target browser/device matrix and whether mobile web is
-   sufficient for the first products.
-2. Select the OpenAPI generator, RFC 9457 profile and cursor/filter/sort conventions.
-3. Select the token source format and build pipeline.
-4. Agree the Phase 1 component list, performance budgets and approved extension policy.
-5. Name accountable owners and choose the pilot API-backed customer product.
+The superseded library-based design is retained in [the historical proposal](docs/historical-library-proposal.md).

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8">
+    <link rel="stylesheet" href="/src/kui.css">
+  </head>
+  <body>
+    <div id="test-result">RUNNING</div>
+    <div id="kui-app-picker" hidden><label for="kui-app-select">Application</label><select id="kui-app-select"></select></div>
+    <div id="kui-app-status"></div>
+    <main id="kui-root"></main>
+    <script type="module">
+      import "/src/application.js";
+
+      const waitFor = async (condition, message) => {
+        for (let attempt = 0; attempt < 250; attempt++) {
+          if (condition()) return;
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        throw new Error(message);
+      };
+      const button = (label) => [...document.querySelectorAll("button")].find((item) => item.textContent === label);
+      try {
+        await waitFor(() => button("Simulate offline"), "Application did not render.");
+        button("Simulate offline").click();
+        await waitFor(() => document.querySelector("dialog[open]"), "Confirmation did not open.");
+        document.querySelector('dialog[open] button[type="submit"]').click();
+        await waitFor(() => [...document.querySelectorAll(".kui-toast")].some((toast) => toast.textContent.includes("Offline state simulated")), "Callback did not complete.");
+        button("Customers").click();
+        await waitFor(() => document.querySelector("#kui-page-customers"), "Customer page did not render.");
+        if (!document.querySelector("#kui-page-customers").textContent.includes("Customer service is unavailable")) {
+          throw new Error("Callback model update was not rendered.");
+        }
+        const app = await (await fetch("/api/apps/showcase")).json();
+        app.model.resources["customers.search"] = { state: "ready", items: [{ name: "Integration record" }, { name: "Second record" }] };
+        const update = await fetch("/api/apps/showcase", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(app)
+        });
+        if (!update.ok) throw new Error("Application update was rejected.");
+        await waitFor(() => document.querySelector("#kui-page-customers")?.textContent.includes("Integration record"), "Updated application data was not rendered.");
+        const secondRow = [...document.querySelectorAll("#kui-page-customers tbody tr")]
+          .find((row) => row.textContent.includes("Second record"));
+        const inspect = secondRow?.querySelector("button");
+        if (!inspect) throw new Error("Customer row action is missing.");
+        inspect.click();
+        await waitFor(() => [...document.querySelectorAll(".kui-toast")].some((toast) =>
+          toast.textContent.includes("Inspected Second record.")), "Customer row action did not identify the clicked customer.");
+        button("Controls").click();
+        await waitFor(() => document.querySelector("#kui-page-controls"), "Control lab did not render.");
+        const text = [...document.querySelectorAll("#kui-page-controls .kui-input-control")]
+          .find((field) => field.querySelector("label")?.textContent === "PROJECT NAME").querySelector("input");
+        text.value = "Updated project";
+        text.dispatchEvent(new Event("change", { bubbles: true }));
+        await waitFor(() => [...document.querySelectorAll(".kui-toast")].some((toast) => toast.textContent.includes("Updated project")), "Field callback did not complete.");
+        const fileInput = document.querySelector('#kui-page-controls input[type="file"]');
+        const files = new DataTransfer();
+        files.items.add(new File(["example"], "example.txt", { type: "text/plain" }));
+        fileInput.files = files.files;
+        fileInput.dispatchEvent(new Event("change", { bubbles: true }));
+        document.querySelector("#kui-page-controls .kui-file-picker .kui-button").click();
+        await waitFor(() => [...document.querySelectorAll(".kui-toast")].some((toast) => toast.textContent.includes("1 file(s) received")), "File callback did not complete.");
+        const appSelect = document.querySelector("#kui-app-select");
+        appSelect.value = "$kui";
+        appSelect.dispatchEvent(new Event("change"));
+        await waitFor(() => document.querySelector("#kui-page-kui"), "Dashboard did not open.");
+        appSelect.value = "showcase";
+        appSelect.dispatchEvent(new Event("change"));
+        await waitFor(() => document.querySelector("#kui-page-controls"), "The previous application page was not restored.");
+        if (document.querySelector("#kui-page-controls input[type=file]") !== fileInput ||
+            fileInput.files[0]?.name !== "example.txt" || !text.isConnected || text.value !== "Updated project" ||
+            new URL(location.href).searchParams.get("page") !== "controls") {
+          throw new Error("Application switching lost control values, selected files, or the current page.");
+        }
+        document.querySelector("#test-result").textContent = "PASS";
+      } catch (error) {
+        document.querySelector("#test-result").textContent = `FAIL: ${error.message}`;
+      }
+    </script>
+  </body>
+</html>

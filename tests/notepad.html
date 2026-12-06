@@ -1,0 +1,650 @@
+<!doctype html>
+<html lang="en-GB">
+  <head><meta charset="utf-8"><link rel="stylesheet" href="/src/kui.css"><style>#test-result { position: fixed; top: 0; right: 0; z-index: 20; }</style></head>
+  <body>
+    <div id="test-result">RUNNING</div>
+    <header class="kui-hostbar" aria-label="KUI">
+      <div class="kui-hostbar__brand"><span class="kui-brand__mark" aria-hidden="true">K</span><span>KUI</span></div>
+      <div id="kui-app-picker" class="kui-application-picker" hidden><label for="kui-app-select">APPLICATION</label><select id="kui-app-select" class="kui-input"></select></div>
+      <span id="kui-version" class="kui-hostbar__version">Loading version...</span>
+    </header>
+    <div id="kui-app-status" class="kui-application-status"></div>
+    <main id="kui-root"></main>
+    <script type="module">
+      const nativeInterval = window.setInterval;
+      let refreshInterval;
+      let refreshHandler;
+      window.setInterval = (handler, delay, ...args) => {
+        const id = nativeInterval(handler, delay, ...args);
+        if (delay === 1000) { refreshInterval = id; refreshHandler = handler; }
+        return id;
+      };
+      await import("/src/application.js");
+      window.setInterval = nativeInterval;
+      const waitFor = async (condition, message) => {
+        for (let attempt = 0; attempt < 500; attempt++) {
+          if (condition()) return;
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        throw new Error(message);
+      };
+      const item = (name) => [...document.querySelectorAll(".kui-document-editor [role=treeitem]")]
+        .find((button) => button.textContent.trim().replace(/^[▸▾]\s*/, "") === name);
+      const edit = (input, value) => {
+        input.value = value;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      };
+      try {
+        await waitFor(() => item("first.txt") && item("folder"), "File explorer did not load.");
+        const editor = document.querySelector(".kui-document-editor");
+        let input = editor.querySelector("textarea");
+        const tree = editor.querySelector(".kui-file-tree");
+        const title = editor.querySelector(".kui-document-editor__title");
+        const hostbar = document.querySelector(".kui-hostbar");
+        const version = hostbar.querySelector("#kui-version");
+        const system = await (await fetch("/api/system/status")).json();
+        await waitFor(() => version.textContent === system.version, "KUI version did not load.");
+        const brandBounds = hostbar.querySelector(".kui-hostbar__brand").getBoundingClientRect();
+        const pickerBounds = hostbar.querySelector("#kui-app-picker").getBoundingClientRect();
+        const versionBounds = version.getBoundingClientRect();
+        if (hostbar.querySelector(".kui-brand__mark")?.textContent !== "K" ||
+            document.querySelector("#kui-app-select").selectedOptions[0]?.textContent !== "KUI Notepad" ||
+            (innerWidth > 500 && (brandBounds.right > pickerBounds.left || pickerBounds.right > versionBounds.left)) ||
+            (innerWidth <= 500 && (brandBounds.right > versionBounds.left || pickerBounds.top < versionBounds.bottom)) ||
+            Math.abs(hostbar.getBoundingClientRect().right - parseFloat(getComputedStyle(hostbar).paddingRight) - versionBounds.right) > 2) {
+          throw new Error("KUI host bar is not laid out correctly.");
+        }
+        const appbar = document.querySelector(".kui-appbar");
+        if (appbar.querySelector("h1")?.textContent !== "KUI Notepad" ||
+            appbar.querySelector(".kui-appbar__meta")?.textContent !== "Simple text editor" ||
+            getComputedStyle(appbar.querySelector(".kui-appbar__meta")).display === "none" ||
+            document.querySelector(".kui-topbar, .kui-page-title")) {
+          throw new Error("Notepad has redundant application navigation or headings.");
+        }
+        if (document.querySelector(".kui-statusbar") || editor.querySelector(".kui-document-editor__status")) {
+          throw new Error("Notepad still has a status footer.");
+        }
+        if (document.documentElement.scrollHeight > document.documentElement.clientHeight + 1) {
+          throw new Error("Notepad causes a global vertical scrollbar.");
+        }
+        if (editor.getBoundingClientRect().height < innerHeight * 0.4) {
+          throw new Error("The editor does not fill the available window.");
+        }
+        if (tree.scrollHeight <= tree.clientHeight || getComputedStyle(tree).overflowY !== "auto") {
+          throw new Error("The file list does not scroll independently.");
+        }
+        tree.scrollTop = tree.scrollHeight;
+        if (tree.scrollTop <= 0) throw new Error("The file list could not be scrolled.");
+        tree.scrollTop = 0;
+        const explorerBounds = editor.querySelector(".kui-file-explorer").getBoundingClientRect();
+        if (innerWidth > 480 && explorerBounds.right > input.getBoundingClientRect().left + 1) {
+          throw new Error("File explorer is not to the left of the editor.");
+        }
+        const splitter = editor.querySelector(".kui-split-view__separator");
+        const folderLabel = editor.querySelector(".kui-document-editor__folder");
+        const initialFolder = folderLabel.title;
+        if (!initialFolder || folderLabel.textContent !== `> ${initialFolder}` ||
+            getComputedStyle(folderLabel).whiteSpace !== "nowrap" ||
+            getComputedStyle(folderLabel).textOverflow !== "ellipsis") {
+          throw new Error("The current folder is not shown as a single truncating line.");
+        }
+        if (!splitter || splitter.getAttribute("aria-label") !== "Resize Files" ||
+            splitter.getAttribute("aria-orientation") !== "vertical" || splitter.tabIndex !== 0) {
+          throw new Error("Accessible file-pane splitter is missing.");
+        }
+        const originalWidth = editor.querySelector(".kui-file-explorer").getBoundingClientRect().width;
+        const originalSize = Number(splitter.getAttribute("aria-valuenow"));
+        const originalPathWidth = folderLabel.clientWidth;
+        const pathWasTruncated = folderLabel.scrollWidth > originalPathWidth;
+        const splitterNormal = getComputedStyle(splitter).backgroundColor;
+        splitter.focus();
+        const splitterHighlight = getComputedStyle(splitter).backgroundColor;
+        const colorContext = document.createElement("canvas").getContext("2d");
+        const rgb = (color) => {
+          colorContext.fillStyle = color;
+          colorContext.fillRect(0, 0, 1, 1);
+          return colorContext.getImageData(0, 0, 1, 1).data;
+        };
+        const normalRgb = rgb(splitterNormal);
+        const highlightRgb = rgb(splitterHighlight);
+        if (!splitter.matches(":focus-visible") || splitterHighlight === splitterNormal ||
+            highlightRgb[0] !== highlightRgb[1] || highlightRgb[1] !== highlightRgb[2] ||
+            highlightRgb[0] <= Math.max(normalRgb[0], normalRgb[1], normalRgb[2])) {
+          throw new Error("The focused splitter must have a lighter grey highlight.");
+        }
+        splitter.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+        if (Number(splitter.getAttribute("aria-valuenow")) <= originalSize ||
+            editor.querySelector(".kui-file-explorer").getBoundingClientRect().width <= originalWidth) {
+          throw new Error("Keyboard did not widen the file pane.");
+        }
+        const keyboardSize = Number(splitter.getAttribute("aria-valuenow"));
+        const bounds = splitter.getBoundingClientRect();
+        const setCapture = splitter.setPointerCapture;
+        splitter.setPointerCapture = () => {};
+        splitter.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 1, clientX: bounds.left, bubbles: true }));
+        splitter.dispatchEvent(new PointerEvent("pointermove", { pointerId: 1, clientX: bounds.left + 50, bubbles: true }));
+        splitter.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1, bubbles: true }));
+        splitter.setPointerCapture = setCapture;
+        if (Number(splitter.getAttribute("aria-valuenow")) <= keyboardSize) throw new Error("Dragging did not widen the file pane.");
+        if (pathWasTruncated && folderLabel.clientWidth <= originalPathWidth) {
+          throw new Error("Folder path did not expand with the file pane.");
+        }
+        for (let count = 0; count < 60; count++) splitter.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+        if (Number(splitter.getAttribute("aria-valuenow")) !== Number(splitter.getAttribute("aria-valuemin"))) {
+          throw new Error("File pane did not respect its minimum size.");
+        }
+        if (folderLabel.scrollWidth <= folderLabel.clientWidth ||
+            folderLabel.getBoundingClientRect().right > editor.querySelector(".kui-file-explorer").getBoundingClientRect().right) {
+          throw new Error("The folder path did not truncate within the narrow file pane.");
+        }
+        splitter.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+        const buttons = [...editor.querySelectorAll(".kui-document-editor__toolbar button")];
+        const button = (label) => buttons.find((entry) => (entry.getAttribute("aria-label") ?? entry.textContent) === label);
+        if (!button("Close file").disabled || !button("Save").disabled) {
+          throw new Error("Close and Save must be disabled without an open file.");
+        }
+        if (button("Choose folder")?.disabled || buttons[1] !== button("Choose folder") ||
+            !button("Choose folder").querySelector("img")?.src.endsWith("/assets/icons/folder-search-svgrepo-com.svg")) {
+          throw new Error("Choose folder must be available next to Close file.");
+        }
+        for (const [label, icon] of [["Close file", "xmark"], ["Bullets", "list"], ["Indent", "indent"], ["Outdent", "move-left"],
+          ["Insert date", "calendar-plus-alt"], ["Insert time", "clock-two"], ["Wrap text", "wrap-text"]]) {
+          const control = button(label);
+          const image = control?.querySelector("img.kui-icon");
+          if (!control?.classList.contains("kui-icon-button") || control.title !== label ||
+              !control.disabled || !image?.src.endsWith(`/assets/icons/${icon}-svgrepo-com.svg`)) {
+            throw new Error(`${label} icon button is incorrect.`);
+          }
+          await waitFor(() => image.complete, `${label} icon did not load.`);
+          if (!image.naturalWidth) throw new Error(`${label} icon failed to load.`);
+        }
+        const auto = editor.querySelector(".kui-document-editor__autosave select");
+        const toolbar = editor.querySelector(".kui-document-editor__toolbar");
+        const separator = toolbar.querySelector(".kui-document-editor__timestamps .kui-document-editor__separator");
+        const closeSeparator = toolbar.querySelector(".kui-document-editor__formatting .kui-document-editor__separator");
+        const wrapControls = toolbar.querySelector(".kui-document-editor__wrap-controls");
+        const wrapSeparator = wrapControls.querySelector(".kui-document-editor__separator");
+        if (toolbar.querySelector(".kui-document-editor__timestamps").nextElementSibling !== wrapControls ||
+            wrapSeparator.nextElementSibling !== button("Wrap text") || wrapSeparator.getAttribute("aria-hidden") !== "true" ||
+            wrapSeparator.getBoundingClientRect().height < 1 || button("Wrap text").getAttribute("aria-pressed") !== "false" ||
+            input.wrap !== "off") {
+          throw new Error("Wrap text is not initially off after the timestamp separator.");
+        }
+        if (buttons[0] !== button("Close file") || closeSeparator.getAttribute("aria-hidden") !== "true" ||
+            closeSeparator.getBoundingClientRect().left <= button("Close file").getBoundingClientRect().right ||
+            closeSeparator.getBoundingClientRect().right >= button("Bullets").getBoundingClientRect().left) {
+          throw new Error("Close file and formatting buttons are not separated.");
+        }
+        const separatorBounds = separator.getBoundingClientRect();
+        const toolbarBounds = toolbar.getBoundingClientRect();
+        const autoBounds = auto.parentElement.getBoundingClientRect();
+        const saveBounds = button("Save").getBoundingClientRect();
+        if (separator.getAttribute("aria-hidden") !== "true" || separatorBounds.height < 1 ||
+            separatorBounds.left <= button("Outdent").getBoundingClientRect().right ||
+            separatorBounds.right >= button("Insert date").getBoundingClientRect().left) {
+          throw new Error("Formatting and timestamp buttons are not separated.");
+        }
+        if (Math.abs(toolbarBounds.right - parseFloat(getComputedStyle(toolbar).paddingRight) - saveBounds.right) > 2 ||
+            autoBounds.right > saveBounds.left || Math.abs(autoBounds.top - saveBounds.top) > 2) {
+          throw new Error("Save and Autosave are not together on the right.");
+        }
+        const colorProbe = document.createElement("span");
+        editor.append(colorProbe);
+        for (const [labels, color, filter] of [
+          [["Bullets", "Indent", "Outdent"], "var(--kui-info)", "var(--kui-icon-filter-info)"],
+          [["Insert date", "Insert time"], "var(--kui-warning)", "var(--kui-icon-filter-warning)"]
+        ]) {
+          colorProbe.style.color = color;
+          colorProbe.style.filter = filter;
+          for (const label of labels) {
+            if (getComputedStyle(button(label)).color !== getComputedStyle(colorProbe).color ||
+                getComputedStyle(button(label).querySelector("img")).filter !== getComputedStyle(colorProbe).filter) {
+              throw new Error(`${label} has the wrong button or icon colour.`);
+            }
+          }
+        }
+        colorProbe.remove();
+        if ([...auto.options].map((option) => option.value).join(",") !== "0,5,60,600" || auto.value !== "0") {
+          throw new Error("Autosave choices or default are incorrect.");
+        }
+        item("first.txt").click();
+        await waitFor(() => input.value === "first\nsecond" && !input.disabled, "Text file did not open.");
+        if (button("Close file").disabled || !button("Save").disabled) {
+          throw new Error("A clean open file must allow Close but not Save.");
+        }
+        const closeButton = button("Close file");
+        const folderButton = button("Choose folder");
+        const closeStyle = getComputedStyle(closeButton);
+        const folderStyle = getComputedStyle(folderButton);
+        const folderIcon = folderButton.querySelector("img.kui-icon");
+        await waitFor(() => folderIcon.complete, "Choose folder icon did not load.");
+        const folderIconBounds = folderIcon.getBoundingClientRect();
+        const closeIconBounds = closeButton.querySelector("img.kui-icon").getBoundingClientRect();
+        const folderButtonBounds = folderButton.getBoundingClientRect();
+        const closeButtonBounds = closeButton.getBoundingClientRect();
+        if (!folderIcon.naturalWidth || folderStyle.borderColor !== closeStyle.borderColor ||
+            folderStyle.backgroundColor !== closeStyle.backgroundColor || folderStyle.color !== closeStyle.color ||
+            getComputedStyle(folderIcon).filter !== getComputedStyle(closeButton.querySelector("img.kui-icon")).filter ||
+            folderButtonBounds.width !== closeButtonBounds.width || folderButtonBounds.height !== closeButtonBounds.height ||
+            folderIconBounds.width <= closeIconBounds.width || folderIconBounds.height <= closeIconBounds.height ||
+            folderIconBounds.width >= folderButtonBounds.width || folderIconBounds.height >= folderButtonBounds.height) {
+          throw new Error("Choose folder must match Close file and have a larger icon without changing button size.");
+        }
+        const openFolderDialog = async () => {
+          button("Choose folder").click();
+          await waitFor(() => {
+            const select = document.querySelector(".kui-folder-dialog .kui-dialog__actions .kui-button--accent");
+            return select && !select.disabled;
+          }, "Folder selector did not load.");
+          return document.querySelector(".kui-folder-dialog");
+        };
+        const selectFolder = async (dialog) => {
+          const target = [...dialog.querySelectorAll(".kui-folder-dialog__list button")].find((entry) => entry.textContent === "folder");
+          if (!target) throw new Error("Subfolder is missing from folder selector.");
+          target.click();
+          await waitFor(() => dialog.querySelector(".kui-folder-dialog__label input").value !== initialFolder &&
+            !dialog.querySelector(".kui-dialog__actions .kui-button--accent").disabled, "Subfolder did not open.");
+          dialog.querySelector(".kui-dialog__actions .kui-button--accent").click();
+          dialog.dispatchEvent(new Event("close"));
+        };
+        edit(input, "draft before folder change");
+        let folderDialog = await openFolderDialog();
+        const folderPathInput = folderDialog.querySelector(".kui-folder-dialog__label input");
+        const upFolder = folderDialog.querySelector('button[aria-label="Parent folder"]');
+        const upIcon = upFolder?.querySelector("img.kui-icon");
+        const upBounds = upFolder?.getBoundingClientRect();
+        const pathBounds = folderPathInput.getBoundingClientRect();
+        if (!upFolder?.classList.contains("kui-icon-button") ||
+            !upIcon?.src.endsWith("/assets/icons/folder-arrow-up-svgrepo-com.svg") ||
+            upBounds.right > pathBounds.left || Math.abs(upBounds.bottom - pathBounds.bottom) > 1 ||
+            [...folderDialog.querySelectorAll("button")].some((entry) => entry.textContent.trim() === "Go")) {
+          throw new Error("Parent folder icon button must be immediately before the path, without a Go button.");
+        }
+        await waitFor(() => upIcon.complete, "Parent folder icon did not load.");
+        if (!upIcon.naturalWidth) throw new Error("Parent folder icon failed to load.");
+        edit(folderPathInput, "not-an-absolute-path");
+        if (!folderDialog.querySelector(".kui-dialog__actions .kui-button--accent").disabled) {
+          throw new Error("An unvisited path can be selected.");
+        }
+        folderDialog.querySelector("form").requestSubmit();
+        await waitFor(() => folderDialog.querySelector(".kui-folder-dialog__status").textContent.includes("absolute"),
+          "Invalid folder path was not reported.");
+        if (!folderDialog.querySelector(".kui-dialog__actions .kui-button--accent").disabled) {
+          throw new Error("An invalid folder path can be selected.");
+        }
+        edit(folderPathInput, initialFolder);
+        folderDialog.querySelector("form").requestSubmit();
+        await waitFor(() => !folderDialog.querySelector(".kui-dialog__actions .kui-button--accent").disabled,
+          "Folder selector could not recover from an invalid path.");
+        document.querySelectorAll(".kui-toast--danger").forEach((toast) => toast.remove());
+        folderDialog.querySelector(".kui-dialog__actions .kui-button--accent").click();
+        folderDialog.dispatchEvent(new Event("close"));
+        await waitFor(() => !button("Choose folder").disabled, "Selecting the current folder did not finish.");
+        if (document.querySelector(".kui-dialog") || input.value !== "draft before folder change") {
+          throw new Error("Selecting the current folder disturbed the open document.");
+        }
+        folderDialog = await openFolderDialog();
+        await selectFolder(folderDialog);
+        await waitFor(() => document.querySelector(".kui-dialog:not(.kui-folder-dialog)"), "Folder switch did not confirm unsaved changes.");
+        let folderConfirm = document.querySelector(".kui-dialog:not(.kui-folder-dialog)");
+        folderConfirm.querySelector('button[type="button"]').click();
+        folderConfirm.dispatchEvent(new Event("close"));
+        await waitFor(() => !button("Choose folder").disabled, "Cancelled folder change did not finish.");
+        if (input.value !== "draft before folder change" || folderLabel.title !== initialFolder) {
+          throw new Error("Cancelling a folder change discarded the document or changed the folder.");
+        }
+        folderDialog = await openFolderDialog();
+        await selectFolder(folderDialog);
+        await waitFor(() => document.querySelector(".kui-dialog:not(.kui-folder-dialog)"), "Folder discard confirmation missing.");
+        folderConfirm = document.querySelector(".kui-dialog:not(.kui-folder-dialog)");
+        folderConfirm.querySelector('button[type="submit"]').click();
+        folderConfirm.dispatchEvent(new Event("close"));
+        await waitFor(() => item("second.txt") && !button("Choose folder").disabled, "Selected folder was not loaded.");
+        if (!input.disabled || input.value !== "" || folderLabel.title === initialFolder) {
+          throw new Error("Selecting a new folder did not close the file and update the path.");
+        }
+        item("second.txt").click();
+        await waitFor(() => input.value === "second file" && !input.disabled, "File in selected folder did not open.");
+        edit(input, "saved in selected folder");
+        button("Save").click();
+        await waitFor(() => !input.disabled && button("Save").disabled, "File in selected folder did not save.");
+        const selectedFile = await fetch("/api/apps/notepad/events", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ pageId: "editor", controlId: "editor", action: "file.open",
+            path: "second.txt", folder: folderLabel.title })
+        });
+        if (!selectedFile.ok || (await selectedFile.json()).document?.text !== "saved in selected folder") {
+          throw new Error("File was not saved in the selected folder.");
+        }
+        folderDialog = await openFolderDialog();
+        folderDialog.querySelector(".kui-folder-dialog__navigation button").click();
+        await waitFor(() => folderDialog.querySelector(".kui-folder-dialog__label input").value === initialFolder &&
+          !folderDialog.querySelector(".kui-dialog__actions .kui-button--accent").disabled, "Parent folder did not open.");
+        folderDialog.querySelector(".kui-dialog__actions .kui-button--accent").click();
+        folderDialog.dispatchEvent(new Event("close"));
+        await waitFor(() => item("first.txt") && !button("Choose folder").disabled, "Returning to the original folder failed.");
+        item("first.txt").click();
+        await waitFor(() => input.value === "first\nsecond" && !input.disabled, "File did not reopen after changing folders.");
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
+        if (!document.execCommand("insertText", false, "!")) throw new Error("Native text input failed.");
+        input.setSelectionRange(0, 0);
+        button("Outdent").click();
+        if (!document.execCommand("undo") || input.value !== "first\nsecond") {
+          throw new Error("A no-op outdent interfered with native undo.");
+        }
+        input.setSelectionRange(input.value.length, input.value.length);
+        if (!document.execCommand("insertText", false, "!")) throw new Error("Native text input failed.");
+        const typedText = input.value;
+        button("Insert date").click();
+        const datedText = input.value;
+        input.setSelectionRange(0, 5);
+        button("Bullets").click();
+        if (!document.execCommand("undo") || input.value !== datedText ||
+            !document.execCommand("undo") || input.value !== typedText ||
+            !document.execCommand("undo") || input.value !== "first\nsecond" ||
+            !button("Save").disabled) {
+          throw new Error("Native undo did not reverse toolbar edits and typing.");
+        }
+        edit(input, "changed");
+        if (button("Save").disabled || button("Close file").disabled) throw new Error("An edited file must allow Save and Close.");
+        edit(input, "first\nsecond");
+        if (!button("Save").disabled) throw new Error("Reverting all edits must disable Save.");
+        const wrapButton = button("Wrap text");
+        const wrapOffColor = getComputedStyle(wrapButton).backgroundColor;
+        const wrapOffIcon = getComputedStyle(wrapButton.querySelector("img")).filter;
+        input.value = "a".repeat(500);
+        input.setSelectionRange(10, 10);
+        button("Wrap text").click();
+        if (input.wrap !== "soft" || button("Wrap text").getAttribute("aria-pressed") !== "true" ||
+            input.scrollWidth > input.clientWidth + 1 || input.selectionStart !== 10 ||
+            document.activeElement !== input || title.textContent.endsWith(" *")) {
+          throw new Error("Turning wrapping on failed or changed the document.");
+        }
+        if (getComputedStyle(wrapButton).backgroundColor === wrapOffColor ||
+            getComputedStyle(wrapButton.querySelector("img")).filter === wrapOffIcon) {
+          throw new Error("Wrap text must look distinct when enabled.");
+        }
+        button("Wrap text").click();
+        if (input.wrap !== "off" || button("Wrap text").getAttribute("aria-pressed") !== "false" ||
+            input.scrollWidth <= input.clientWidth) {
+          throw new Error("Turning wrapping off failed.");
+        }
+        input.value = "first\nsecond";
+        item("long.txt").click();
+        await waitFor(() => input.value.startsWith("long line") && !input.disabled, "Long file did not open.");
+        if (input.wrap !== "off" || button("Wrap text").getAttribute("aria-pressed") !== "false") {
+          throw new Error("Wrap setting was not retained when opening another file.");
+        }
+        button("Wrap text").click();
+        input.scrollTop = input.scrollHeight;
+        if (input.scrollTop <= 0) throw new Error("Could not scroll the long file.");
+        item("long.txt").click();
+        await waitFor(() => !input.disabled, "Long file did not reopen.");
+        if (input.scrollTop !== 0 || input.selectionStart !== 0) throw new Error("Opened file did not start at the top.");
+        button("Close file").click();
+        await waitFor(() => input.disabled && input.value === "", "Clean file did not close.");
+        if (tree.querySelector('[aria-selected="true"]')) throw new Error("Closed file remained selected.");
+        item("extra-00.txt").click();
+        await waitFor(() => !input.disabled, "Conflict test file did not open.");
+        const eventRequest = async (action, values) => {
+          const response = await fetch("/api/apps/notepad/events", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ pageId: "editor", controlId: "editor", action, ...values })
+          });
+          if (!response.ok) throw new Error("Conflict test request failed.");
+          return response.json();
+        };
+        const external = (await eventRequest("file.open", { path: "extra-00.txt" })).document;
+        const externalSave = await eventRequest("file.save", {
+          path: "extra-00.txt", text: `${external.text}external`, version: external.version
+        });
+        if (!externalSave.version) throw new Error("Conflict test could not change the file.");
+        edit(input, "unsaved conflict");
+        if (button("Save").disabled) throw new Error("A changed file must enable Save.");
+        button("Save").click();
+        if (!button("Save").disabled || !button("Close file").disabled) throw new Error("File actions must be disabled during a save.");
+        await waitFor(() => document.querySelector(".kui-toast--danger"), "Save conflict was not reported.");
+        if (input.value !== "unsaved conflict" || !title.textContent.endsWith(" *") || input.disabled || button("Save").disabled) {
+          throw new Error("Save conflict did not retain the unsaved file.");
+        }
+        button("Close file").click();
+        await waitFor(() => document.querySelector(".kui-dialog"), "Conflict close confirmation missing.");
+        const errorDialog = document.querySelector(".kui-dialog");
+        errorDialog.querySelector('button[type="submit"]').click();
+        errorDialog.dispatchEvent(new Event("close"));
+        await waitFor(() => input.disabled && input.value === "", "Conflict file did not close.");
+        item("first.txt").click();
+        await waitFor(() => input.value === "first\nsecond" && !input.disabled, "File did not reopen.");
+        input.focus();
+        if (getComputedStyle(input).outlineStyle !== "none") throw new Error("The editor has a focus outline.");
+        input.value = "line\n".repeat(300);
+        input.scrollTop = input.scrollHeight;
+        if (input.scrollTop <= 0 || document.documentElement.scrollHeight > document.documentElement.clientHeight + 1) {
+          throw new Error("Long text does not scroll within the editor.");
+        }
+        input.value = "first\nsecond";
+        const now = new Date();
+        const today = `${String(now.getFullYear()).padStart(4, "0")}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+        input.setSelectionRange(1, 1);
+        button("Insert date").click();
+        if (input.value !== `f${today}irst\nsecond` || input.selectionStart !== today.length + 1 ||
+            input.selectionEnd !== input.selectionStart || document.activeElement !== input ||
+            !title.textContent.endsWith(" *")) {
+          throw new Error("Date was not inserted at the cursor with unsaved changes.");
+        }
+        input.setSelectionRange(1, today.length + 1);
+        button("Insert date").click();
+        if (input.value !== `f${today}irst\nsecond`) throw new Error("Date did not replace the selection.");
+        const timeOf = (value) => [value.getHours(), value.getMinutes(), value.getSeconds()]
+          .map((part) => String(part).padStart(2, "0")).join(":");
+        const beforeTime = timeOf(new Date());
+        button("Insert time").click();
+        const afterTime = timeOf(new Date());
+        const insertedTime = input.value.slice(today.length + 1, today.length + 9);
+        if (![beforeTime, afterTime].includes(insertedTime) ||
+            input.value !== `f${today}${insertedTime}irst\nsecond` ||
+            input.selectionStart !== today.length + 9 || input.selectionEnd !== input.selectionStart ||
+            document.activeElement !== input ||
+            !title.textContent.endsWith(" *")) {
+          throw new Error("Local time was not inserted at the cursor with unsaved changes.");
+        }
+        input.setSelectionRange(today.length + 1, today.length + 9);
+        const beforeReplacement = timeOf(new Date());
+        button("Insert time").click();
+        const replacementTime = input.value.slice(today.length + 1, today.length + 9);
+        if (![beforeReplacement, timeOf(new Date())].includes(replacementTime) ||
+            input.value !== `f${today}${replacementTime}irst\nsecond`) {
+          throw new Error("Time did not replace the selection.");
+        }
+        button("Save").click();
+        await waitFor(() => !input.disabled && !title.textContent.endsWith(" *"), "Saving the inserted timestamps failed.");
+        if (!button("Save").disabled || button("Close file").disabled) throw new Error("A saved file must disable Save and allow Close.");
+        const datedFile = await fetch("/api/apps/notepad/events", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ pageId: "editor", controlId: "editor", action: "file.open", path: "first.txt" })
+        });
+        if (!datedFile.ok || (await datedFile.json()).document?.text !== `f${today}${replacementTime}irst\nsecond`) {
+          throw new Error("The inserted timestamps were not persisted.");
+        }
+        edit(input, "first\nsecond");
+        input.setSelectionRange(0, input.value.length);
+        button("Bullets").click();
+        if (input.value !== "- first\n- second") throw new Error("Bullets did not apply to selected lines.");
+        button("Indent").click();
+        if (input.value !== "    - first\n    - second") throw new Error("Indent must add four spaces to each selected line.");
+        button("Outdent").click();
+        if (input.value !== "- first\n- second") throw new Error("Outdent did not apply to selected lines.");
+        edit(input, "      one\n   two\n\tthree\nfour");
+        input.setSelectionRange(0, input.value.length);
+        button("Outdent").click();
+        if (input.value !== "  one\ntwo\nthree\nfour") {
+          throw new Error("Outdent must remove up to four spaces or one tab from each selected line.");
+        }
+        edit(input, "- first\n- second");
+        button("Save").click();
+        await waitFor(() => !input.disabled && !title.textContent.endsWith(" *"), "Manual save failed.");
+
+        edit(input, "unsaved text");
+        clearInterval(refreshInterval);
+        button("Close file").click();
+        await waitFor(() => document.querySelector(".kui-dialog"), "Close file confirmation missing.");
+        let dialog = document.querySelector(".kui-dialog");
+        dialog.querySelector('button[type="button"]').click();
+        dialog.dispatchEvent(new Event("close"));
+        await waitFor(() => !document.querySelector(".kui-dialog") && !input.disabled, "Close cancellation did not finish.");
+        if (input.value !== "unsaved text" || !title.textContent.endsWith(" *")) throw new Error("Cancelling close discarded text.");
+        button("Close file").click();
+        await waitFor(() => document.querySelector(".kui-dialog"), "Close discard confirmation missing.");
+        dialog = document.querySelector(".kui-dialog");
+        dialog.querySelector('button[type="submit"]').click();
+        dialog.dispatchEvent(new Event("close"));
+        await waitFor(() => input.disabled && input.value === "", "Confirmed file close failed.");
+        item("first.txt").click();
+        await waitFor(() => input.value === "- first\n- second" && !input.disabled, "Closed file did not reopen.");
+        const draft = `unsaved text\n${"long draft line\n".repeat(150)}`;
+        edit(input, draft);
+        input.focus();
+        input.setSelectionRange(draft.length, draft.length);
+        if (!document.execCommand("insertText", false, "!")) throw new Error("Could not prepare an undoable edit.");
+        item("folder").click();
+        await waitFor(() => item("second.txt"), "Folder did not expand before switching applications.");
+        input.setSelectionRange(2, 8);
+        input.scrollTop = 300;
+        tree.scrollTop = 100;
+        const editorScroll = input.scrollTop;
+        const treeScroll = tree.scrollTop;
+        const splitSize = splitter.getAttribute("aria-valuenow");
+        const wrapState = wrapButton.getAttribute("aria-pressed");
+        const appSelect = document.querySelector("#kui-app-select");
+        appSelect.value = "$kui";
+        appSelect.dispatchEvent(new Event("change"));
+        await waitFor(() => document.querySelector("#kui-page-kui"), "Dashboard did not open with an unsaved file.");
+        if (document.querySelector(".kui-dialog")) throw new Error("Application switching must not discard unsaved changes.");
+        const ids = [...document.querySelectorAll("#kui-root [id]")].map((node) => node.id);
+        if (new Set(ids).size !== ids.length) throw new Error("Retained workspaces have conflicting element IDs.");
+        const unload = new Event("beforeunload", { cancelable: true });
+        window.dispatchEvent(unload);
+        if (!unload.defaultPrevented) throw new Error("An inactive unsaved editor must still guard browser exit.");
+        appSelect.value = "notepad";
+        appSelect.dispatchEvent(new Event("change"));
+        await waitFor(() => document.querySelector(".kui-document-editor") === editor, "Notepad workspace was not restored.");
+        await waitFor(() => input.scrollTop === editorScroll && tree.scrollTop === treeScroll,
+          "Application switch did not restore scroll positions.");
+        if (input.value !== `${draft}!` || input.selectionStart !== 2 || input.selectionEnd !== 8 ||
+            input.scrollTop !== editorScroll || tree.scrollTop !== treeScroll ||
+            splitter.getAttribute("aria-valuenow") !== splitSize || wrapButton.getAttribute("aria-pressed") !== wrapState ||
+            !item("second.txt") || item("folder").getAttribute("aria-expanded") !== "true" ||
+            button("Save").disabled || !title.textContent.endsWith(" *")) {
+          throw new Error("Application switching did not preserve the editor state.");
+        }
+        input.focus();
+        if (!document.execCommand("undo") || input.value !== draft) {
+          throw new Error("Application switching lost the editor undo history.");
+        }
+        edit(input, "unsaved text");
+        item("second.txt").click();
+        await waitFor(() => document.querySelector(".kui-dialog"), "Unsaved file confirmation missing.");
+        dialog = document.querySelector(".kui-dialog");
+        dialog.querySelector('button[type="button"]').click();
+        dialog.dispatchEvent(new Event("close"));
+        await waitFor(() => !document.querySelector(".kui-dialog") && !input.disabled, "Cancel did not finish.");
+        if (input.value !== "unsaved text") throw new Error("Cancelling discarded text.");
+        item("second.txt").click();
+        await waitFor(() => document.querySelector(".kui-dialog"), "Discard confirmation missing.");
+        dialog = document.querySelector(".kui-dialog");
+        dialog.querySelector('button[type="submit"]').click();
+        dialog.dispatchEvent(new Event("close"));
+        await waitFor(() => input.value === "saved in selected folder" && !input.disabled, "Confirmed file switch failed.");
+
+        const nativeTimeout = window.setTimeout;
+        const scheduled = [];
+        window.setTimeout = (handler, delay, ...args) => {
+          if (delay === 60000 || delay === 600000) scheduled.push(delay);
+          return nativeTimeout(handler, delay, ...args);
+        };
+        auto.value = "60";
+        auto.dispatchEvent(new Event("change", { bubbles: true }));
+        edit(input, "autosaved");
+        auto.value = "600";
+        auto.dispatchEvent(new Event("change", { bubbles: true }));
+        window.setTimeout = nativeTimeout;
+        if (!scheduled.includes(60000) || !scheduled.includes(600000)) throw new Error("Long autosave intervals are incorrect.");
+        auto.value = "5";
+        auto.dispatchEvent(new Event("change", { bubbles: true }));
+        const started = performance.now();
+        appSelect.value = "$kui";
+        appSelect.dispatchEvent(new Event("change"));
+        await waitFor(() => document.querySelector("#kui-page-kui"), "Dashboard did not open during autosave.");
+        await waitFor(() => !input.disabled && !title.textContent.endsWith(" *"), "Five-second autosave failed.");
+        if (performance.now() - started < 5000) throw new Error("Autosave fired before five seconds.");
+        appSelect.value = "notepad";
+        appSelect.dispatchEvent(new Event("change"));
+        await waitFor(() => document.querySelector(".kui-app-workspace:not([hidden]) .kui-document-editor") === editor,
+          "Notepad did not return after background autosave.");
+        const saved = await fetch("/api/apps/notepad/events", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ pageId: "editor", controlId: "editor", action: "file.open", path: "folder/second.txt" })
+        });
+        if (!saved.ok || (await saved.json()).document?.text !== "autosaved") {
+          throw new Error("Autosaved text was not persisted.");
+        }
+        auto.value = "0";
+        auto.dispatchEvent(new Event("change", { bubbles: true }));
+        edit(input, "unsaved after update");
+        appSelect.value = "$kui";
+        appSelect.dispatchEvent(new Event("change"));
+        await waitFor(() => document.querySelector("#kui-page-kui"), "Dashboard did not open before application update.");
+        const definition = await (await fetch("/api/apps/notepad")).json();
+        definition.name = "Updated notepad";
+        const update = await fetch("/api/apps/notepad", {
+          method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(definition)
+        });
+        if (!update.ok) throw new Error("Could not simulate an application update.");
+        appSelect.value = "notepad";
+        appSelect.dispatchEvent(new Event("change"));
+        await waitFor(() => document.querySelector(".kui-dialog"), "Inactive application update did not protect unsaved changes.");
+        dialog = document.querySelector(".kui-dialog");
+        dialog.querySelector('button[type="button"]').click();
+        dialog.dispatchEvent(new Event("close"));
+        await waitFor(() => document.querySelector(".kui-app-workspace:not([hidden]) .kui-document-editor") === editor,
+          "Cancelling the update did not reopen the unsaved editor.");
+        refreshInterval = nativeInterval(refreshHandler, 1000);
+        await waitFor(() => document.querySelector("#kui-app-status").textContent.includes("application changed"),
+          "Application update did not report retained changes.");
+        if (input.value !== "unsaved after update") throw new Error("Application update discarded unsaved text.");
+        await new Promise((resolve) => setTimeout(resolve, 2100));
+        if (document.querySelector(".kui-dialog")) throw new Error("Application update repeatedly prompted after cancellation.");
+        button("Save").click();
+        await waitFor(() => document.querySelector(".kui-document-editor textarea") !== input,
+          "Saved application did not apply its updated definition.");
+        input = document.querySelector(".kui-document-editor textarea");
+        await waitFor(() => item("folder"), "Updated application explorer did not load.");
+        item("folder").click();
+        await waitFor(() => item("second.txt"), "Updated application folder did not expand.");
+        item("second.txt").click();
+        await waitFor(() => input.value === "unsaved after update" && !input.disabled,
+          "Saved text did not persist after the application update.");
+        edit(input, "unsaved after disconnect");
+        const deletion = await fetch("/api/apps/notepad", { method: "DELETE" });
+        if (!deletion.ok) throw new Error("Could not simulate application disconnection.");
+        await waitFor(() => document.querySelector(".kui-dialog"), "Disconnected editor did not protect unsaved changes.");
+        dialog = document.querySelector(".kui-dialog");
+        dialog.querySelector('button[type="button"]').click();
+        dialog.dispatchEvent(new Event("close"));
+        await waitFor(() => document.querySelector("#kui-app-status").textContent.includes("unsaved changes"),
+          "Disconnected editor did not report retained changes.");
+        if (input.value !== "unsaved after disconnect") throw new Error("Disconnection discarded unsaved text.");
+        await new Promise((resolve) => setTimeout(resolve, 2100));
+        if (document.querySelector(".kui-dialog")) throw new Error("Disconnection repeatedly prompted after cancellation.");
+        edit(input, "unsaved after update");
+        await waitFor(() => !document.querySelector(".kui-document-editor"),
+          "Disconnected application did not close after changes were reverted.");
+        clearInterval(refreshInterval);
+        document.querySelector("#test-result").textContent = "PASS";
+      } catch (error) {
+        document.querySelector("#test-result").textContent = `FAIL: ${error.message}`;
+      }
+    </script>
+  </body>
+</html>

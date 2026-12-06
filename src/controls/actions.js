@@ -8,7 +8,7 @@ export function createActionRenderers({ getValue, setValue, element, iconBaseUrl
     return button;
   }
 
-  function renderIconButton(node) {
+  function createIconButton(node) {
     const button = element("button", "kui-icon-button");
     button.type = "button";
     button.disabled = Boolean(node.disabled);
@@ -21,6 +21,11 @@ export function createActionRenderers({ getValue, setValue, element, iconBaseUrl
     icon.alt = "";
     icon.setAttribute("aria-hidden", "true");
     button.append(icon);
+    return button;
+  }
+
+  function renderIconButton(node) {
+    const button = createIconButton(node);
     button.addEventListener("click", () => invokeAction(node));
     return button;
   }
@@ -88,5 +93,5 @@ export function createActionRenderers({ getValue, setValue, element, iconBaseUrl
     return Math.min(max, Math.max(min, integer));
   }
 
-  return { renderButton, renderIconButton, renderNumberStepper };
+  return { createIconButton, renderButton, renderIconButton, renderNumberStepper };
 }

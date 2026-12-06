@@ -76,3 +76,34 @@
   column-gap: var(--kui-space-4);
 }
 
+.kui-dashboard .kui-line-chart__plot {
+  grid-template-columns: 90px minmax(0, 1fr);
+}
+
+.kui-dashboard .kui-line-chart__labels {
+  position: relative;
+  display: block;
+  height: 1.45em;
+  margin-left: 98px;
+}
+
+.kui-dashboard .kui-line-chart__labels span {
+  position: absolute;
+  left: var(--kui-line-label-position);
+  overflow: visible;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.kui-dashboard .kui-line-chart__labels span:empty {
+  display: none;
+}
+
+.kui-dashboard .kui-line-chart__labels span:first-child {
+  transform: none;
+}
+
+.kui-dashboard .kui-line-chart__labels span:last-child {
+  transform: translateX(-100%);
+}
+

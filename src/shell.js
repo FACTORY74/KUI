@@ -2,19 +2,15 @@ import { element } from "./controls/dom.js";
 
 /** Render the shared workspace chrome around a declarative page. */
 export function renderShell({ currentPageId, navigate, page, pages, renderNode, workspace }) {
+  const editorPage = page.children?.length === 1 && page.children[0].type === "documentEditor";
+  const compactEditor = editorPage && pages.length === 1;
   const topbar   = element("header", "kui-topbar");
-  const brand    = element("button", "kui-brand");
-  const mark     = element("span", "kui-brand__mark", "K");
   const nav      = element("nav", "kui-topbar__nav");
   const identity = element("div", "kui-topbar__identity");
 
-  brand.type = "button";
-  brand.setAttribute("aria-label", "Open KUI home");
-  brand.append(mark, element("span", "", "KUI"));
-  brand.addEventListener("click", () => navigate(pages[0].id));
   nav.setAttribute("aria-label", "Product navigation");
 
-  for (const destination of pages) {
+  for (const destination of pages.filter((item) => !item.navHidden)) {
     const link = element("button", "kui-topnav-item", destination.navLabel ?? destination.title);
     link.type = "button";
     link.classList.toggle("is-active", destination.id === currentPageId);
@@ -24,22 +20,36 @@ export function renderShell({ currentPageId, navigate, page, pages, renderNode, 
   }
 
   identity.append(element("span", "kui-live-dot"), element("span", "", "DEMO / LOCAL"));
-  topbar.append(brand, nav, identity);
+  topbar.append(nav, identity);
 
   const appbar   = element("section", "kui-appbar");
-  const title    = element("div", "kui-appbar__title");
+  let title;
+  if (compactEditor) {
+    appbar.classList.add("kui-appbar--editor");
+    title = element("h1", "kui-appbar__product", workspace.product ?? page.title ?? page.id);
+  } else {
+    const items = [];
+    if (workspace.product) items.push({ label: workspace.product, pageId: pages[0].id });
+    items.push({ label: page.title ?? page.navLabel ?? page.id });
+    title = renderNode({ type: "breadcrumb", label: "Current location", items });
+    title.classList.add("kui-appbar__breadcrumb");
+  }
   const pageMeta = element("div", "kui-appbar__meta", page.subtitle ?? "Shared interface example");
-  title.append(element("span", "kui-overline", workspace.product ?? ""), element("strong", "", page.title));
   appbar.append(title, pageMeta);
 
   const main = element("main", "kui-page");
   main.id = `kui-page-${page.id}`;
-  main.append(renderNode(page));
+  if (editorPage) {
+    main.classList.add("kui-page--editor");
+  }
+  main.append(renderNode(compactEditor ? { ...page, title: undefined } : page));
+
+  if (editorPage) return compactEditor ? [appbar, main] : [topbar, appbar, main];
 
   const statusbar = element("footer", "kui-statusbar");
   statusbar.append(
     element("span", "", `PAGE: ${page.id.toUpperCase()}`),
-    element("span", "", "SCHEMA: 0.1"),
+    element("span", "", `SCHEMA: ${workspace.schemaVersion ?? "0.1"}`),
     element("span", "kui-statusbar__right", "KUI / BAKED-IN WORKBENCH THEME")
   );
 

@@ -1,8 +1,7 @@
 # KUI
 
-KUI is a small, dependency-free foundation for a shared customer Web UI. It currently
-contains a runnable, Office-inspired UI-only showcase and a deliberately constrained
-declarative renderer.
+KUI is a standalone local UI application. Other applications register JSON page
+definitions and handle named UI events over HTTP; KUI owns all rendering and styling.
 
 The baked-in theme is inspired by KoreUI's dense dark workbench language: a monospace
 interface, square controls, fine borders and a green technical accent. It is intentionally
@@ -13,15 +12,48 @@ and table toolbars.
 
 ## Run
 
+Start KUI and the example application in separate terminals:
+
 ```text
-py -3 -m http.server 4173
+py -3 kui_server.py
+py -3 examples/showcase.py
 ```
 
-Then open <http://localhost:4173>. The command uses Python's built-in static server, so
-Python 3 must be available. No package installation or build step is required. Where
-Node/npm is installed, `npm run start` provides the equivalent command.
-Showcase pages can be opened directly with `?page=home`, `?page=calendar`, or another
-page ID, which also makes each example easy to inspect independently.
+Open <http://127.0.0.1:4173>. Python 3 is required; no packages or build step are needed.
+`npm run start` is an alternative way to start KUI. The example registers the original
+showcase pages and provides its own callback server. A specific page can be opened with
+`?app=showcase&page=controls`.
+
+The application picker includes KUI's own dashboard, showing registered applications,
+their health and callback addresses, REST endpoints, and traffic. Its listener form
+saves a loopback IPv4 address and port for the next restart in `~/.kui/settings.json`.
+`--host` and `--port` override the saved values for the current run.
+
+Switching applications retains their workspace state, including unsaved edits, in the
+current browser tab. Autosave continues while another application is selected. Reloading
+or closing the tab does not preserve that in-memory state; unsaved documents warn before
+leaving. An application definition change or disconnection may require confirmation.
+
+Traffic totals include HTTP headers and bodies, but not TCP/IP overhead. Application
+totals include AppID-scoped API requests and KUI's callback and health-check requests
+while an application is registered; its totals are discarded on disconnection.
+Endpoint totals cover KUI API requests. Bandwidth is the bytes completed during the
+most recent second, separately for inbound and outbound traffic. Totals reset on KUI
+restart and do not include static assets or incomplete requests still in progress.
+Dashboard traffic columns keep stable widths as values change; wide tables scroll
+horizontally, retaining their position across updates.
+The endpoint bandwidth chart shows inbound plus outbound bytes per second for each
+endpoint over the last 60 completed one-second buckets. History is kept in memory
+while KUI runs; earlier buckets are zero after startup and history resets on restart.
+
+KUI writes request and error logs to `~/.kui/logs/kui.log` rather than the console.
+Logs rotate at 5 MiB, retaining up to five older files. `--data-dir` also changes the
+parent directory for the `logs` folder.
+
+KUI listens only on IPv4 loopback addresses; there is **no authentication**. Any local process can
+read, register, replace or remove applications and trigger their actions. Use it only in
+a trusted local environment. The API rejects browser requests from other origins, but
+this does not protect against local processes.
 
 ## What is implemented
 
@@ -29,114 +61,153 @@ page ID, which also makes each example easy to inspect independently.
 - Shared page, panel, toolbar, button, square icon button, metric, table, tag, notice,
   inline-control row, integer stepper, progress indicator, pie chart, bar chart, file
   explorer, resizable split view, styled confirmation dialog and form primitives.
-- A safe JSON-compatible page definition format with validation and action/resource
-  registries. Definitions name actions and resources; they never contain executable code
-  or REST URLs.
-- A UI-only productivity showcase for home, customers, calendar, files, dialogs and settings.
-- Toast feedback and simulated REST provider states, including a deliberate offline
-  failure path.
+- Versioned JSON application definitions, named actions and resource bindings.
+- A separate example application for home, customers, calendar, files, dialogs, settings
+  and controls, with callbacks and simulated resource states.
+
+The Customers page includes an **Inspect** button on each table row. It demonstrates
+receiving the clicked customer in a callback and displays the customer's name as feedback.
 
 The Control lab includes a Wikipedia-style `wikiContent` example with structured text,
 links, a list, a table and an accessible MathML formula.
 
-`src/kui.js` is the public browser runtime entry point. `src/control-registry.js`
-keeps each node's allowed properties, renderer selection and specialised validation
-together; `src/schema.js` walks definitions and checks their structure and named host
-references. `src/shell.js` renders the shared workspace chrome. Controls live under
+### Notepad example
+
+With KUI running, start the separate plain-text editor:
+
+```text
+py -3 examples\notepad\notepad.py
+py -3 examples\notepad\notepad.py --directory "C:\path\to\folder"
+```
+
+The explorer starts in the current folder unless `--directory` is supplied. Open a file
+by selecting it; Close file clears the editor, Save writes it back, and Bullets, Indent
+and Outdent edit selected lines. Indent adds four spaces; Outdent removes up to four
+spaces or one leading tab.
+Close is available when a file is open; Save is available when that file has unsaved changes.
+Drag the divider or use its arrow keys to resize the file explorer.
+Choose folder opens KUI's folder selector; browse with Up and the folder list, or enter
+an absolute path and press Enter. On Windows, Up from a drive root opens the available local drives.
+Selecting a different folder closes the current file
+after confirmation if it has unsaved changes.
+Insert date and Insert time add the local date (`YYYY-MM-DD`) or 24-hour time (`HH:MM:SS`)
+at the cursor, replacing any selection.
+Wrap text toggles line wrapping; wrapping is off initially. Standard text editing
+shortcuts work in the editor, including undo for toolbar edits.
+Autosave defaults to Off and runs after 5 seconds, 1 minute or 10 minutes without an edit.
+Closing or switching files or applications with unsaved edits requires confirmation.
+
+The example edits UTF-8, Windows-1252 and BOM-marked UTF-16 files up to 1 MiB,
+preserving their encoding and consistent line endings. Binary files, mixed line endings,
+file paths outside the chosen folder, and externally changed files are rejected rather than
+overwritten. Symbolic links are not listed. This is a local service on port 4175;
+as with KUI, use it only in a trusted local environment. Start KUI before the example;
+restart the example to register it again after KUI restarts.
+Notepad registers a `documentEditor` through the KUI API and provides file callbacks;
+the editor's interface and styling are supplied by KUI and are available to other applications.
+
+`kui_server.py` starts the KUI application; `kui_service/` separates the HTTP API,
+contract checks, in-memory application state and callback transport. `src/application.js` manages
+application selection and synchronization, and `src/application-api.js` handles HTTP
+and event serialization. `src/kui.js` manages the workspace lifecycle;
+`src/workspace-renderers.js` assembles its controls. The versioned
+`src/control-manifest.json` provides shared control and field properties; the registry
+maps controls to renderers and validators. `src/schema.js` walks definitions and checks
+their structure and named references. `src/shell.js` renders the shared workspace chrome. Controls live under
 `src/controls/`, with the line chart in its own module and shared chart helpers in
 `chart-shared.js`. Control CSS is grouped by responsibility under `src/styles/`, and
-the baked-in visual values live in `src/styles/tokens.css`. Customer applications supply page
-definitions, a host-owned model and named action functions to `createKuiWorkspace()`.
-The included `src/showcase/` pages, model and actions form an example host application,
-not part of the runtime.
+the baked-in visual values live in `src/styles/tokens.css`. The separate
+`examples/showcase.json`, `examples/pages/` and `examples/showcase.py` provide the
+example configuration, individual pages and callback service.
 
 Form submissions use native required-field validation and pass a `values` object to the
 registered submit action. Page validation checks nested field controls, action names,
 resource names, row layouts and split-pane definitions before rendering.
 
-## Host contract and custom controls
+## Application API
 
-Pass `customControls` to `createKuiWorkspace()` to register application-owned controls:
+Applications register or replace a definition with `PUT /api/apps/{appId}`. AppIDs use
+letters, digits, `.`, `_` or `-` and start with a letter or digit. The JSON body is:
 
-```js
-const customControls = {
-  graph: {
-    validate: (props) => typeof props.label === "string" ? [] : ["label must be text"],
-    mount: ({ root, props, model, pageId, invokeAction }) => {
-      const content = document.createElement("div");
-      content.textContent = props.label;
-      root.append(content);
-      return () => { /* release application-owned listeners and resources */ };
-    }
-  }
-};
-
-const page = {
-  type: "page", id: "graph", title: "Graph",
-  children: [{ type: "custom", control: "graph", props: { label: "Graph view" } }]
-};
-```
-
-`validate` must return an array of error strings. Props must be JSON-compatible.
-`mount` is called synchronously after its host is connected, receives a ShadowRoot and
-returns an optional synchronous cleanup function. KUI calls cleanup before refresh,
-navigation and destruction. The shadow tree inherits KUI tokens but not KUI component
-CSS; custom controls own their scoped styles, accessibility and any custom state.
-Shadow DOM isolates styling, not trusted application JavaScript. Actions can be invoked
-with `invokeAction(name, payload)`; `action`, `model` and `pageId` are reserved payload
-keys. The host must register every action it calls.
-
-The workspace provides `navigate(pageId)`, `refresh()`, `resetState(pageId?)`,
-`showToast(message, tone)` and `destroy()`. Input values, file selections and table
-filters are retained in memory per page and definition across refresh and navigation,
-until reset or destruction. Definitions must not reuse the same control object within a
-page. Destroy a workspace before reusing its root. Custom controls retain their own state
-through the host model. Invalid page IDs,
-definitions and table resources are reported explicitly. A ready table resource requires
-an `items` array of objects. Action handlers may return nothing for no feedback, or
-`{ message, state }` for a toast; thrown errors are reported as failures. Custom-control
-`invokeAction` resolves to the handler result, or `{ state: "danger", message }` when an
-action fails or is unregistered.
-
-## Dense controls and icons
-
-The approved icon pack imported from KoreUI is stored directly under `assets/icons/`,
-together with the original provenance manifest. KUI loads the icons as images and
-colours them to match the baked-in green control language. Use an `iconButton` with a
-descriptive `label`; KUI renders it as a square button and uses the label for both the
-accessible name and tooltip.
-
-Use `controlRow` when controls should share a line and wrap cleanly on small screens.
-The standard `numberStepper` is an integer-only `minus | value | plus` control with
-square end buttons, bounds, step size and an optional named host callback:
-
-```js
+```json
 {
-  type:  "controlRow",
-  label: "Dense editing controls",
-  children: [
-    {
-      type:   "iconButton",
-      icon:   "refresh-cw-alt",
-      label:  "Refresh data",
-      action: "resource.refresh"
-    },
-    {
-      type:     "numberStepper",
-      id:       "refresh-interval",
-      label:    "Refresh interval in minutes",
-      value:    6,
-      min:      1,
-      max:      60,
-      step:     1,
-      onChange: "settings.refreshInterval"
-    }
-  ]
+  "schemaVersion": 1,
+  "name": "Example",
+  "callbackUrl": "http://127.0.0.1:4174/events",
+  "actions": ["refresh"],
+  "model": { "resources": {} },
+  "pages": [{
+    "type": "page", "id": "home", "title": "Home",
+    "children": [{ "type": "button", "id": "refresh-button", "label": "Refresh", "action": "refresh" }]
+  }]
 }
 ```
 
-The optional `workspace.iconBaseUrl` setting lets packaged host applications provide a
-different public URL for the imported icon assets.
+Every control and form field requires a unique `id` within the application; pages have
+unique page IDs. Actions must be listed in `actions`. KUI rejects custom controls,
+unknown control properties and unsupported schema versions. Date picker bounds and
+values and table row-link URLs are checked at registration as well as rendering; other
+specialised control constraints are checked when rendering, and errors are displayed in KUI. New drawing types
+must be implemented in KUI.
+
+Table columns can render row-specific links or action buttons; see
+[table row links and actions](architecture.md#table-row-links-and-actions).
+
+`GET /api/apps` lists connected applications with a monotonically increasing `revision`; `GET /api/apps/{appId}` retrieves a
+connected application's definition; `DELETE /api/apps/{appId}` unregisters it.
+Definition reads include an `ETag` based on that revision and honour `If-None-Match`, so
+clients can poll the small application list without repeatedly transferring unchanged definitions.
+Definitions and models exist only in memory while registered. KUI checks for registration
+and model changes while open. `PUT` replaces the complete definition.
+Applications must register on startup and register again after KUI restarts or removes
+them; KUI does not discover or reconnect applications itself. Any legacy
+`~/.kui/applications.json` is ignored and left untouched.
+`GET /api/system/status` provides dashboard status and traffic, while
+`PUT /api/system/settings` saves `{ "host": "127.0.0.1", "port": 4173 }` for restart.
+The status response also includes the KUI `version` from `src/version.py`.
+The status response's `traffic.endpointHistory` maps each endpoint to 60 total-byte
+counts, ordered oldest to newest, for the most recent completed one-second buckets.
+
+KUI checks the registered callback URL with `HEAD` once per second; a successful
+response must have a 2xx status. Applications must implement this health check as
+well as the event `POST`. After three consecutive failed checks KUI removes the
+application and its in-memory model, and stops checking it. It returns only when
+the application registers again. The browser refreshes its
+application list once per second, so it may take up to an additional second to
+reflect a health change. The example callback implements `HEAD /events`.
+
+When a named action runs, KUI sends JSON to the registered callback URL with `appId`,
+`pageId`, `controlId`, `action` and event-specific data such as `value`, `values`,
+`date` or `item`. An action can specify `valueRefs` to include a `controlValues`
+snapshot keyed by the IDs of selected same-page inputs or selectable tables. Invalid,
+disabled or unavailable referenced values prevent the action; confirmation captures
+the values before opening. See [the interaction guide](architecture.md#working-with-multiple-values)
+for supported controls, selection and a complete domain-management example.
+The callback must return a JSON object; optional `message` and
+`state` show feedback. An optional `model` replaces the complete in-memory model.
+Callback URLs must use HTTP on `127.0.0.1` with an explicit port. Callback errors are
+shown in KUI. File values are objects with `name`, `type`, `size` and `contentBase64`;
+requests and callback responses are limited to 8 MiB.
+
+For a focused update, a callback may return `modelPatch` instead of `model`. KUI applies
+the object-only JSON Merge Patch recursively; `null` removes a key and arrays replace as
+whole values. A callback must return one of `model` or `modelPatch`, not both.
+
+Buttons and icon buttons can include a JSON `payload` object whose fields are included
+in the event. `action`, `model`, `pageId`, `controlId` and `appId` are reserved.
+Do not use `payload.controlValues` when `valueRefs` is present.
+Application definitions cannot supply CSS, classes or executable UI code.
+
+## Dense controls and icons
+
+Choose an icon by name from the [icon catalogue](docs/icons.md); applications do not
+need asset paths or filenames. KUI colours icons to match the baked-in green control
+language. Use an `iconButton` with a descriptive `label`; KUI renders it as a square
+button and uses the label for both the accessible name and tooltip.
+
+Use `controlRow` when controls should share a line and wrap cleanly on small screens.
+The standard `numberStepper` is an integer-only `minus | value | plus` control with
+square end buttons, bounds, step size and an optional named action.
 
 Dashboard definitions can use `pieChart` and `barChart` nodes with labelled numeric
 data, and `progress` nodes with a value and optional maximum. Pie charts use responsive
@@ -147,7 +218,8 @@ separate control for completion against a target.
 
 Additional dashboard controls use the same baked-in palette: `donutChart` takes the
 same `data` as `pieChart` plus an optional `totalLabel`; `lineChart` takes `labels`
-and a `series` array of `{ label, values }`; `stackedBarChart` takes
+and a `series` array of `{ label, values }` (or a `$` model binding to that array);
+`stackedBarChart` takes
 `segments` (`{ label }`) and `data` (`{ label, values }`). Values in each
 series or stack correspond to labels or segments by position. Line charts show
 data point nodes by default (`showPoints: false` hides them). Set
@@ -158,7 +230,7 @@ These options use the shared palette; definitions cannot supply colours.
 `monthCalendar` takes
 an optional ISO `month`, `selectedDate`, and `events` (`{ date }` items). Its month
 buttons and Today button work locally; `onSelect` names a host action receiving
-`{ date, pageId, model }` when a date is selected. The Home and Calendar pages show
+`{ date, pageId, controlId, appId }` when a date is selected. The Home and Calendar pages show
 the chart and calendar controls.
 
 Run `py -3 tools/check.py` before shipping changes. It checks the control registry,
@@ -167,13 +239,14 @@ it also checks every JavaScript module's syntax. Page definitions reject unknown
 properties, including custom colours, classes and inline styles.
 Run `py -3 tools/browser-check.py` for the automated desktop and narrow browser tests;
 it starts its own temporary local server and requires Edge, Chrome or Chromium.
-Open <http://localhost:4173/tests/smoke.html> to exercise schema style rejection,
-line chart modes, calendar navigation and selection, explorer expansion, split view
-keyboard resizing, responsive layout, file selection, and modal confirmation in a
-browser. Run it at both desktop and narrow viewport widths.
-Consuming projects can run `py -3 tools/check.py --consumer PATH` in their CI to flag
-CSS rules that target `.kui-*` classes or redefine `--kui-*` tokens. Host applications
-should compose KUI nodes and use named actions rather than override KUI's markup or CSS.
+The browser checks cover both control contracts and the example application's HTTP
+callbacks at desktop and narrow widths. Run the following for API and settings checks:
+
+```text
+py -3 -m unittest discover -s tests -p test_application.py
+```
+
+Run `npm run test:all` to execute the API and browser suites together.
 
 Use `splitView` with labelled pane definitions to create a draggable workspace. Its
 separators support pointer dragging and arrow-key resizing. A `fileExplorer` node renders
@@ -205,6 +278,4 @@ npm run check
 
 This parses the JavaScript files when Node/npm is available.
 
-The next implementation increment should split `src/kui.js` into published core and web
-adapter packages, then add JSON Schema validation and OpenAPI-generated host clients as
-described in [architecture.md](architecture.md).
+See [architecture.md](architecture.md) for the application boundaries and future work.

@@ -28,6 +28,8 @@ export function createLayoutRenderers({ element, iconBaseUrl, iconUrl, renderBut
       if (node.action) {
         header.append(renderButton({
           action:     node.action,
+          id:         node.id,
+          valueRefs:  node.valueRefs,
           label:      node.actionLabel ?? "View",
           tone:       "subtle",
           type:       "button"
@@ -88,7 +90,7 @@ export function createLayoutRenderers({ element, iconBaseUrl, iconUrl, renderBut
       actions.setAttribute("role", "group");
       actions.setAttribute("aria-label", `${node.title ?? "Panel"} actions`);
       for (const action of node.actions) {
-        actions.append(renderIconButton(action));
+        actions.append(renderIconButton({ ...action, id: node.id, valueRefs: action.valueRefs ?? node.valueRefs }));
       }
       body.append(actions);
     }

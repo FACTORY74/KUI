@@ -1,0 +1,372 @@
+{
+  "schemaVersion": 1,
+  "actionProperties": [
+    "action",
+    "onChange",
+    "onSearch",
+    "onUpload",
+    "onSelect",
+    "submitAction",
+    "onBrowse",
+    "onBrowseFolders",
+    "onOpen",
+    "onSave"
+  ],
+  "actionCollections": {
+    "menuButton": {
+      "property": "items"
+    },
+    "signaturePanel": {
+      "property": "actions"
+    },
+    "table": {
+      "property": "columns",
+      "when": { "cell": "button" }
+    }
+  },
+  "controls": {
+    "barChart": [
+      "title",
+      "label",
+      "data"
+    ],
+    "button": [
+      "action",
+      "label",
+      "tone",
+      "disabled",
+      "confirm",
+      "payload",
+      "valueRefs"
+    ],
+    "breadcrumb": [
+      "label",
+      "items"
+    ],
+    "checkbox": [
+      "id",
+      "name",
+      "label",
+      "value",
+      "required",
+      "disabled",
+      "onChange",
+      "valueRefs"
+    ],
+    "commandBar": [
+      "label",
+      "children"
+    ],
+    "controlRow": [
+      "label",
+      "children"
+    ],
+    "datePicker": [
+      "id",
+      "name",
+      "label",
+      "value",
+      "min",
+      "max",
+      "required",
+      "disabled",
+      "onChange",
+      "valueRefs"
+    ],
+    "documentEditor": [
+      "label",
+      "onBrowse",
+      "onBrowseFolders",
+      "onOpen",
+      "onSave"
+    ],
+    "disclosure": [
+      "label",
+      "expanded",
+      "content"
+    ],
+    "donutChart": [
+      "title",
+      "label",
+      "data",
+      "totalLabel"
+    ],
+    "fieldRow": [
+      "label",
+      "fields"
+    ],
+    "filePicker": [
+      "id",
+      "name",
+      "label",
+      "accept",
+      "multiple",
+      "required",
+      "disabled",
+      "onChange",
+      "onUpload",
+      "uploadLabel",
+      "valueRefs"
+    ],
+    "fileExplorer": [
+      "title",
+      "subtitle",
+      "label",
+      "items",
+      "onSelect",
+      "valueRefs"
+    ],
+    "form": [
+      "fields",
+      "submitAction",
+      "submitLabel",
+      "confirm",
+      "valueRefs"
+    ],
+    "iconButton": [
+      "icon",
+      "label",
+      "action",
+      "disabled",
+      "confirm",
+      "payload",
+      "valueRefs"
+    ],
+    "lineChart": [
+      "title",
+      "label",
+      "labels",
+      "series",
+      "showPoints",
+      "showDropLines",
+      "areaMode"
+    ],
+    "loadingState": [
+      "label",
+      "variant",
+      "lines"
+    ],
+    "menuButton": [
+      "label",
+      "items",
+      "valueRefs"
+    ],
+    "metric": [
+      "label",
+      "value",
+      "detail"
+    ],
+    "monthCalendar": [
+      "title",
+      "label",
+      "month",
+      "selectedDate",
+      "events",
+      "onSelect",
+      "valueRefs"
+    ],
+    "notice": [
+      "tone",
+      "message"
+    ],
+    "numberStepper": [
+      "id",
+      "name",
+      "label",
+      "value",
+      "min",
+      "max",
+      "step",
+      "digits",
+      "required",
+      "disabled",
+      "onChange",
+      "valueRefs"
+    ],
+    "page": [
+      "id",
+      "navLabel",
+      "navHidden",
+      "title",
+      "subtitle",
+      "description",
+      "children"
+    ],
+    "panel": [
+      "title",
+      "action",
+      "actionLabel",
+      "children",
+      "valueRefs"
+    ],
+    "pieChart": [
+      "title",
+      "label",
+      "data"
+    ],
+    "progress": [
+      "label",
+      "value",
+      "max",
+      "tone",
+      "valueLabel"
+    ],
+    "radioGroup": [
+      "id",
+      "name",
+      "label",
+      "value",
+      "options",
+      "required",
+      "disabled",
+      "onChange",
+      "valueRefs"
+    ],
+    "row": [
+      "columns",
+      "children"
+    ],
+    "searchField": [
+      "id",
+      "name",
+      "label",
+      "value",
+      "placeholder",
+      "required",
+      "disabled",
+      "onChange",
+      "onSearch",
+      "valueRefs"
+    ],
+    "searchableSelect": [
+      "id",
+      "name",
+      "label",
+      "value",
+      "placeholder",
+      "options",
+      "required",
+      "disabled",
+      "onChange",
+      "valueRefs"
+    ],
+    "select": [
+      "id",
+      "name",
+      "label",
+      "value",
+      "options",
+      "required",
+      "disabled",
+      "onChange",
+      "valueRefs"
+    ],
+    "signaturePanel": [
+      "tone",
+      "icon",
+      "overline",
+      "title",
+      "description",
+      "status",
+      "statusTone",
+      "statusDetail",
+      "endpoint",
+      "actions",
+      "valueRefs"
+    ],
+    "splitView": [
+      "direction",
+      "panes"
+    ],
+    "stack": [
+      "title",
+      "description",
+      "children"
+    ],
+    "switch": [
+      "id",
+      "name",
+      "label",
+      "value",
+      "required",
+      "disabled",
+      "onChange",
+      "valueRefs"
+    ],
+    "stackedBarChart": [
+      "title",
+      "label",
+      "segments",
+      "data"
+    ],
+    "table": [
+      "id",
+      "label",
+      "resource",
+      "emptyState",
+      "columns",
+      "searchable",
+      "sortable",
+      "pageSize",
+      "selectionKey",
+      "onSelect",
+      "valueRefs"
+    ],
+    "tabs": [
+      "label",
+      "tabs",
+      "selected"
+    ],
+    "tag": [
+      "tone",
+      "label",
+      "value"
+    ],
+    "textField": [
+      "id",
+      "name",
+      "label",
+      "value",
+      "placeholder",
+      "inputType",
+      "multiline",
+      "required",
+      "disabled",
+      "onChange",
+      "valueRefs"
+    ],
+    "wikiContent": [
+      "title",
+      "blocks"
+    ]
+  },
+  "fieldProperties": [
+    "name",
+    "label",
+    "size",
+    "control",
+    "value",
+    "options",
+    "onChange",
+    "onSearch",
+    "onUpload",
+    "valueRefs",
+    "uploadLabel",
+    "accept",
+    "multiple",
+    "disabled",
+    "type",
+    "inputType",
+    "placeholder",
+    "required",
+    "multiline",
+    "id",
+    "min",
+    "max",
+    "step",
+    "digits"
+  ],
+  "valueControlTypes": ["textField", "select", "searchableSelect", "searchField", "checkbox", "switch", "radioGroup", "datePicker", "numberStepper", "filePicker", "table"],
+  "dateProperties": ["min", "max", "value"],
+  "dateBindingProperties": ["value"]
+}

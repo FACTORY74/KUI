@@ -117,3 +117,44 @@
   background: var(--kui-surface-raised);
 }
 
+.kui-folder-dialog__body {
+  display: grid;
+  gap: var(--kui-layout-spacing);
+}
+
+.kui-folder-dialog__label {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: var(--kui-space-1);
+}
+
+.kui-folder-dialog__label .kui-input {
+  width: 100%;
+}
+
+.kui-folder-dialog__navigation {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--kui-space-2);
+}
+
+.kui-folder-dialog__navigation .kui-icon {
+  width: 20px;
+  height: 20px;
+}
+
+.kui-folder-dialog__status {
+  color: var(--kui-text-muted);
+}
+
+.kui-folder-dialog__status:empty {
+  display: none;
+}
+
+.kui-folder-dialog__list {
+  max-height: 40dvh;
+  overflow: auto;
+  border: 1px solid var(--kui-border);
+}
+

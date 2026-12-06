@@ -17,8 +17,10 @@ export function createFormRenderers({ element, inputRenderers, invokeAction, ren
       }
       invokeAction({
         action: node.submitAction,
+        id: node.id,
         label: node.submitLabel ?? "Save",
-        confirm: node.confirm
+        confirm: node.confirm,
+        valueRefs: node.valueRefs
       }, { values });
     });
 

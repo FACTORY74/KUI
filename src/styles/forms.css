@@ -4,6 +4,23 @@
   max-width: 520px;
 }
 
+.kui-dashboard .kui-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--kui-layout-spacing);
+  max-width: none;
+}
+
+.kui-dashboard .kui-form > .kui-field {
+  flex: 0 1 21ch;
+  min-width: 0;
+}
+
+.kui-dashboard .kui-form > .kui-field:nth-child(2) {
+  flex-basis: 12ch;
+}
+
 .kui-field {
   display: grid;
   gap: var(--kui-space-1);

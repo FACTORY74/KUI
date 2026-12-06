@@ -1,8 +1,9 @@
 import { renderLoadingState } from "./loading.js";
 
 let progressId = 0;
+let tableId = 0;
 
-export function createDataRenderers({ element, model, resolveValue, getPageId }) {
+export function createDataRenderers({ element, model, resolveValue, getPageId, registerValue, invokeAction }) {
   const tableStates = new Map();
   function renderMetric(node) {
     const metric = element("article", "kui-metric");
@@ -57,6 +58,13 @@ export function createDataRenderers({ element, model, resolveValue, getPageId })
     const states   = tableStates.get(pageId);
     const state    = states.get(key) ?? { search: "", filters: {}, sortKey: null, sortDirection: 1, page: 1 };
     states.set(key, state);
+    const selectionName = `kui-table-selection-${++tableId}`;
+    if (node.selectionKey) {
+      if (resource?.state === "ready" && !resource.items.some((row) => row[node.selectionKey] === state.selected)) {
+        state.selected = undefined;
+      }
+      registerValue(node, wrapper, () => resource?.state === "ready" ? state.selected : undefined);
+    }
 
     if (!resource || resource.state === "loading") {
       wrapper.append(renderLoadingState({ label: "Loading resource" }));
@@ -126,10 +134,16 @@ export function createDataRenderers({ element, model, resolveValue, getPageId })
       const headings = document.createElement("tr");
       const tbody    = document.createElement("tbody");
 
+      if (node.selectionKey) {
+        const heading = document.createElement("th");
+        heading.scope = "col";
+        heading.textContent = "Select";
+        headings.append(heading);
+      }
       for (const column of columns) {
         const cell = document.createElement("th");
         cell.scope = "col";
-        if (node.sortable && column.sortable !== false) {
+        if (node.sortable && column.sortable !== false && column.cell !== "button") {
           const button = element("button", "kui-table__sort", column.header ?? column.key);
           button.type = "button";
           if (state.sortKey === column.key) {
@@ -151,11 +165,52 @@ export function createDataRenderers({ element, model, resolveValue, getPageId })
       }
       for (const row of pageRows) {
         const tableRow = document.createElement("tr");
+        if (node.selectionKey) {
+          tableRow.className = "kui-table__row--selectable";
+          const selection = document.createElement("input");
+          selection.type = "radio";
+          selection.name = selectionName;
+          selection.value = row[node.selectionKey];
+          selection.checked = selection.value === state.selected;
+          const description = [...new Set(columns.map((column) => String(row[column.key] ?? "")).filter(Boolean))].join(", ");
+          selection.setAttribute("aria-label", `Select ${description || selection.value}`);
+          tableRow.classList.toggle("kui-table__row--selected", selection.checked);
+          const select = () => {
+            if (state.selected === selection.value) return;
+            state.selected = row[node.selectionKey];
+            selection.checked = true;
+            for (const item of tbody.querySelectorAll("tr")) item.classList.toggle("kui-table__row--selected", item === tableRow);
+            if (node.onSelect) invokeAction({ action: node.onSelect, id: node.id, valueRefs: node.valueRefs },
+              { value: state.selected, item: row });
+          };
+          selection.addEventListener("change", select);
+          tableRow.addEventListener("click", (event) => {
+            if (event.target !== selection && !(event.target instanceof Element && event.target.closest("a, button"))) select();
+          });
+          const cell = document.createElement("td");
+          cell.append(selection);
+          tableRow.append(cell);
+        }
         for (const column of columns) {
           const cell  = document.createElement("td");
           const value = row[column.key] ?? "—";
           if (column.cell === "tag") cell.append(renderTag({ label: value, tone: toneForValue(value) }));
-          else cell.textContent = String(value);
+          else if (column.cell === "link") {
+            const link = element("a", "kui-button kui-button--subtle kui-table__link", column.label ?? String(value));
+            link.href = row[column.hrefKey];
+            link.target = column.target ?? "_blank";
+            if (link.target === "_blank") link.rel = "noopener noreferrer";
+            link.setAttribute("aria-label", `${column.label ?? "Open"} ${value}`);
+            cell.append(link);
+          } else if (column.cell === "button") {
+            const button = element("button", "kui-button kui-button--subtle", column.label);
+            button.type = "button";
+            button.setAttribute("aria-label", `${column.label} ${value}`);
+            button.addEventListener("click", () => invokeAction({
+              action: column.action, id: node.id, label: column.label, confirm: column.confirm, valueRefs: column.valueRefs
+            }, { item: row, value: row[column.key], columnKey: column.key }));
+            cell.append(button);
+          } else cell.textContent = String(value);
           tableRow.append(cell);
         }
         tbody.append(tableRow);

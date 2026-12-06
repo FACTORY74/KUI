@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en-GB">
+  <head><meta charset="utf-8"><link rel="stylesheet" href="/src/kui.css"></head>
+  <body>
+    <div id="test-result">RUNNING</div>
+    <div id="kui-app-picker" hidden><label for="kui-app-select">Application</label><select id="kui-app-select"></select></div>
+    <div id="kui-app-status"></div>
+    <main id="kui-root"></main>
+    <script type="module">
+      import "/src/application.js";
+      import { dashboardDefinition } from "/src/dashboard.js";
+      import { createKuiWorkspace } from "/src/kui.js";
+      const waitFor = async (condition, message) => {
+        for (let attempt = 0; attempt < 400; attempt++) {
+          if (condition()) return;
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        throw new Error(message);
+      };
+      async function register(id, name) {
+        const response = await fetch(`/api/apps/${id}`, {
+          method: "PUT", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            schemaVersion: 1, name, callbackUrl: new URL(location.href).searchParams.get("callback"),
+            actions: [], model: {}, pages: [{ type: "page", id: "home", title: name, children: [] }]
+          })
+        });
+        if (!response.ok) throw new Error("Registration failed.");
+      }
+      try {
+        await waitFor(() => document.querySelector("#kui-page-kui"), "KUI dashboard missing.");
+        const listenerForm = document.querySelector("#kui-page-kui form");
+        const hostInput = listenerForm.elements.namedItem("host");
+        const portInput = listenerForm.elements.namedItem("port");
+        const saveButton = listenerForm.querySelector('button[type="submit"]');
+        const hostRect = hostInput.getBoundingClientRect();
+        const portRect = portInput.getBoundingClientRect();
+        const saveRect = saveButton.getBoundingClientRect();
+        const spacing = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--kui-layout-spacing"));
+        if (Math.abs(hostRect.bottom - portRect.bottom) > 1 || Math.abs(portRect.bottom - saveRect.bottom) > 1 ||
+            Math.abs(portRect.left - hostRect.right - spacing) > 1 || Math.abs(saveRect.left - portRect.right - spacing) > 1) {
+          throw new Error("Listener IP, port and save are not aligned in one row with the layout gap.");
+        }
+        listenerForm.style.width = "260px";
+        const bounds = listenerForm.getBoundingClientRect();
+        for (const element of [hostInput, portInput, saveButton]) {
+          const rect = element.getBoundingClientRect();
+          if (rect.left < bounds.left - 1 || rect.right > bounds.right + 1) {
+            throw new Error("Listener controls overflow the narrow form.");
+          }
+        }
+        listenerForm.style.width = "";
+        portInput.value = "4182";
+        portInput.dispatchEvent(new Event("input", { bubbles: true }));
+        await register("first", "First");
+        await waitFor(() => [...document.querySelector("#kui-app-select").options].some((option) => option.value === "first"), "New application was not listed.");
+        const select = document.querySelector("#kui-app-select");
+        select.value = "first";
+        select.dispatchEvent(new Event("change"));
+        await waitFor(() => document.querySelector("#kui-page-home")?.textContent.includes("First"), "New application was not loaded.");
+        select.value = "$kui";
+        select.dispatchEvent(new Event("change"));
+        await waitFor(() => document.querySelector("#kui-page-kui")?.textContent.includes("First"), "Application missing from dashboard.");
+        if (document.querySelector("#kui-page-kui form").elements.namedItem("port").value !== "4182") {
+          throw new Error("Dashboard form draft was lost when switching applications.");
+        }
+        if (!document.querySelector("#kui-page-kui").textContent.includes("GET /api/apps")) throw new Error("REST endpoints missing from dashboard.");
+        const chart = document.querySelector("#kui-page-kui .kui-line-chart");
+        if (!chart || chart.querySelectorAll("polyline").length !== 7) throw new Error("Endpoint bandwidth chart missing series.");
+        if (new Set([...chart.querySelectorAll("polyline")].map((line) => line.getAttribute("stroke"))).size !== 7) {
+          throw new Error("Endpoint chart series do not have distinct colours.");
+        }
+        const tables = [...document.querySelectorAll("#kui-page-kui .kui-table")];
+        for (const table of tables) {
+          const trafficCells = [...table.tBodies[0].rows].flatMap((row) => [...row.cells].slice(-6));
+          const geometry = () => ({
+            widths: [...table.querySelectorAll("th")].map((cell) => cell.getBoundingClientRect().width),
+            heights: [...table.tBodies[0].rows].map((row) => row.getBoundingClientRect().height),
+            overflow: table.parentElement.scrollWidth > table.parentElement.clientWidth
+          });
+          trafficCells.forEach((cell) => { cell.textContent = "0 B"; });
+          const small = geometry();
+          trafficCells.forEach((cell) => { cell.textContent = "1023.9 GiB/s"; });
+          const large = geometry();
+          if (small.overflow !== large.overflow ||
+              small.widths.some((width, index) => Math.abs(width - large.widths[index]) > 0.1) ||
+              small.heights.some((height, index) => Math.abs(height - large.heights[index]) > 0.1)) {
+            throw new Error("Traffic values changed dashboard table geometry.");
+          }
+        }
+        const sample = dashboardDefinition({
+          settings: {}, running: { host: "127.0.0.1", port: 4173 }, applications: [
+            { appId: "active", name: "App", active: true, callbackUrl: "http://127.0.0.1:8000/events" },
+            { appId: "second", name: "App", active: true, callbackUrl: "http://127.0.0.1:8001/events" }
+          ],
+          traffic: {
+            app: {}, endpoint: { test: { receivedBytes: 1024 ** 4, receivedBytesPerSecond: 1024 ** 5 } },
+            endpointHistory: { test: [...Array(59).fill(0), 42] }
+          }
+        });
+        const sampleTraffic = sample.model.resources.endpoints.items[0];
+        if (sampleTraffic.received !== "1.0 TiB" || sampleTraffic.receiveRate !== "1.0 PiB/s") {
+          throw new Error("Large traffic values were not scaled to stable units.");
+        }
+        const sampleRoot = document.createElement("div");
+        sampleRoot.className = "kui-dashboard";
+        document.body.append(sampleRoot);
+        const sampleWorkspace = createKuiWorkspace({ root: sampleRoot, pages: sample.pages, model: sample.model, actions: { "kui.saveSettings": () => {} } });
+        const statusRows = [...sampleRoot.querySelector(".kui-table").tBodies[0].rows];
+        if (statusRows.length !== 2) throw new Error("Status test rows are missing.");
+        statusRows[1].querySelector(".kui-tag").textContent = "Offline";
+        for (const row of statusRows) {
+          const cell = row.cells[1];
+          const tag = cell.querySelector(".kui-tag");
+          const text = document.createRange();
+          text.selectNodeContents(tag);
+          const tagRect = tag.getBoundingClientRect();
+          const cellRect = cell.getBoundingClientRect();
+          const cellStyle = getComputedStyle(cell);
+          if (text.getClientRects().length !== 1 ||
+              tagRect.left < cellRect.left + parseFloat(cellStyle.paddingLeft) - 1 ||
+              tagRect.right > cellRect.right - parseFloat(cellStyle.paddingRight) + 1) {
+            throw new Error(`${tag.textContent} status tag wraps or overflows its table cell.`);
+          }
+        }
+        if (Math.abs(statusRows[0].querySelector(".kui-tag").getBoundingClientRect().height -
+                     statusRows[1].querySelector(".kui-tag").getBoundingClientRect().height) > 0.1 ||
+            Math.abs(statusRows[0].getBoundingClientRect().height - statusRows[1].getBoundingClientRect().height) > 1) {
+          throw new Error("Status changes dashboard row height.");
+        }
+        const sampleLine = sampleRoot.querySelector(".kui-line-chart polyline");
+        if (!sampleLine || sampleLine.getAttribute("points").split(" ").length !== 60 ||
+            !sampleRoot.querySelector(".kui-chart-legend").textContent.includes("test42")) {
+          throw new Error("Endpoint chart did not plot the sixty history samples.");
+        }
+        const oldPoints = sampleLine.getAttribute("points");
+        sample.model.endpointSeries[0].values[58] = 100;
+        sampleWorkspace.refresh();
+        if (sampleRoot.querySelector(".kui-line-chart polyline").getAttribute("points") === oldPoints) {
+          throw new Error("Endpoint chart did not refresh with the model.");
+        }
+        sample.model.endpointSeries = null;
+        let invalidSeriesRejected = false;
+        try { sampleWorkspace.refresh(); } catch (error) {
+          invalidSeriesRejected = error.message.includes(".series");
+        }
+        if (!invalidSeriesRejected) throw new Error("Invalid bound chart data was not reported.");
+        sampleWorkspace.destroy();
+        sampleRoot.remove();
+        const scroller = tables[0].parentElement;
+        scroller.scrollLeft = scroller.scrollWidth;
+        const scrollLeft = scroller.scrollLeft;
+        if (!scrollLeft) throw new Error("Dashboard table should overflow at this viewport.");
+        await waitFor(() => !scroller.isConnected, "Dashboard did not refresh.");
+        if (Math.abs(document.querySelector("#kui-page-kui .kui-table-scroll").scrollLeft - scrollLeft) > 1) {
+          throw new Error("Dashboard refresh reset the table scroll position.");
+        }
+        const form = document.querySelector("#kui-page-kui form");
+        form.elements.namedItem("port").value = "4180";
+        form.requestSubmit();
+        await waitFor(() => [...document.querySelectorAll(".kui-toast")].some((toast) => toast.textContent.includes("Restart KUI")), "Network settings were not saved.");
+        const saved = await (await fetch("/api/system/status")).json();
+        if (saved.settings.port !== 4180 || saved.running.port === 4180) throw new Error("Settings applied without a restart.");
+        select.value = "first";
+        select.dispatchEvent(new Event("change"));
+        await waitFor(() => document.querySelector("#kui-page-home")?.textContent.includes("First"), "Application did not reopen.");
+        await register("second", "Second");
+        await waitFor(() => document.querySelector("#kui-app-select").options.length === 3, "New application was not listed.");
+        select.value = "second";
+        select.dispatchEvent(new Event("change"));
+        await waitFor(() => document.querySelector("#kui-page-home")?.textContent.includes("Second"), "Application switch failed.");
+        await fetch("/api/apps/second", { method: "DELETE" });
+        await waitFor(() => document.querySelector("#kui-page-home")?.textContent.includes("First"), "Removed application remained selected.");
+        select.value = "$kui";
+        select.dispatchEvent(new Event("change"));
+        await waitFor(() => document.querySelectorAll("#kui-page-kui .kui-table").length === 2, "Dashboard tables missing.");
+        const endpointScroller = document.querySelectorAll("#kui-page-kui .kui-table-scroll")[1];
+        endpointScroller.scrollLeft = endpointScroller.scrollWidth;
+        const endpointScrollLeft = endpointScroller.scrollLeft;
+        await fetch("/api/apps/first", { method: "DELETE" });
+        await waitFor(() => document.querySelector("#kui-page-kui")?.textContent.includes("No applications are registered."), "Removed application remained on dashboard.");
+        if (Math.abs(document.querySelector("#kui-page-kui .kui-table-scroll").scrollLeft - endpointScrollLeft) > 1) {
+          throw new Error("Dashboard refresh changed the endpoint table scroll position when an application disappeared.");
+        }
+        const callback = new URL("/snapshot", new URL(location.href).searchParams.get("callback")).href;
+        const snapshotApp = {
+          schemaVersion: 1, name: "Snapshot", callbackUrl: callback,
+          actions: ["domain.rename", "domain.inspect"], model: { resources: { domains: {
+            state: "ready", items: [{ id: "News" }, { id: "Technology" }]
+          } } },
+          pages: [{ type: "page", id: "home", title: "Snapshot", children: [
+            { type: "table", id: "endpoint", label: "Domains", resource: "domains", selectionKey: "id",
+              columns: [{ key: "id", header: "Domain" },
+                { key: "id", header: "Action", cell: "button", label: "Inspect",
+                  action: "domain.inspect", valueRefs: ["displayName"] }] },
+            { type: "textField", id: "displayName", label: "New name", required: true },
+            { type: "checkbox", id: "enabled", label: "Enabled" },
+            { type: "filePicker", id: "attachment", label: "Attachment" },
+            { type: "button", id: "rename", label: "Rename", action: "domain.rename",
+              valueRefs: ["endpoint", "displayName", "enabled", "attachment"] }
+          ] }]
+        };
+        const registration = await fetch("/api/apps/snapshot", {
+          method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(snapshotApp)
+        });
+        if (!registration.ok) throw new Error("Snapshot application registration failed.");
+        await waitFor(() => [...select.options].some((option) => option.value === "snapshot"), "Snapshot application missing.");
+        select.value = "snapshot";
+        select.dispatchEvent(new Event("change"));
+        await waitFor(() => document.querySelector("#kui-page-home")?.textContent.includes("Rename"), "Snapshot application did not render.");
+        const page = document.querySelector("#kui-page-home");
+        const name = page.querySelector('input[type="text"]');
+        name.value = "World";
+        name.dispatchEvent(new Event("input", { bubbles: true }));
+        const row = page.querySelectorAll(".kui-table tbody tr")[1];
+        row.querySelector("button").click();
+        await waitFor(() => [...document.querySelectorAll(".kui-toast")].some((toast) =>
+          toast.textContent.includes("Inspected Technology for World")), "Row action did not reach the application callback.");
+        if (row.querySelector('input[type="radio"]').checked) throw new Error("Row action changed table selection.");
+        row.querySelector('input[type="radio"]').click();
+        page.querySelector('input[type="checkbox"]').click();
+        const files = new DataTransfer();
+        files.items.add(new File(["example"], "example.txt", { type: "text/plain" }));
+        page.querySelector('input[type="file"]').files = files.files;
+        [...page.querySelectorAll("button")].find((item) => item.textContent === "Rename").click();
+        await waitFor(() => [...document.querySelectorAll(".kui-toast")].some((toast) =>
+          toast.textContent.includes("Renamed Technology to World")), "Live values did not reach the application callback.");
+        await fetch("/api/apps/snapshot", { method: "DELETE" });
+        document.querySelector("#test-result").textContent = "PASS";
+      } catch (error) {
+        document.querySelector("#test-result").textContent = `FAIL: ${error.message}`;
+      }
+    </script>
+  </body>
+</html>

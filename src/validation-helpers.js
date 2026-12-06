@@ -1,10 +1,22 @@
 import { toneKinds } from "./control-constants.js";
+import { controlManifest } from "./control-contract.js";
 
 export function validateAction(action, path, errors, actionNames) {
   if (typeof action !== "string" || action.length === 0) {
     errors.push(`${path} must name a host action.`);
   } else if (actionNames && !actionNames.has(action)) {
     errors.push(`${path} references an unregistered host action: ${action}.`);
+  }
+}
+
+export function validServiceUrl(value) {
+  if (typeof value !== "string" || !/^https?:\/\//i.test(value) || /[\s\\]/.test(value)) return false;
+  try {
+    const url = new URL(value);
+    return Boolean(url.hostname) && !url.username && !url.password;
+  } catch (error) {
+    if (error instanceof TypeError) return false;
+    throw error;
   }
 }
 
@@ -25,13 +37,22 @@ export function validIsoDate(value) {
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
+export function validateDateProperties(node, path, errors) {
+  for (const key of controlManifest.dateProperties) {
+    if (node[key] && !(controlManifest.dateBindingProperties.includes(key) &&
+        typeof node[key] === "string" && node[key].startsWith("$")) && !validIsoDate(node[key])) {
+      errors.push(`${path}.${key} must be a valid YYYY-MM-DD date${controlManifest.dateBindingProperties.includes(key) ? " or model binding" : ""}.`);
+    }
+  }
+}
+
 export function validateField(field, path, errors, actionNames) {
   if (!field || typeof field !== "object" || typeof field.name !== "string" || !field.name.trim() ||
       typeof field.label !== "string" || !field.label.trim()) {
     errors.push(`${path} requires non-empty string name and label properties.`);
     return;
   }
-  rejectUnknown(field, ["name", "label", "size", "control", "value", "options", "onChange", "onSearch", "onUpload", "uploadLabel", "accept", "multiple", "disabled", "type", "inputType", "placeholder", "required", "multiline", "id", "min", "max", "step", "digits"], path, errors);
+  rejectUnknown(field, controlManifest.fieldProperties, path, errors);
   if (field.size && !["compact", "standard", "wide"].includes(field.size)) errors.push(`${path}.size must be compact, standard, or wide.`);
   if (field.control && !["numberStepper", "select", "checkbox", "switch", "radioGroup", "searchField", "searchableSelect", "datePicker", "filePicker"].includes(field.control)) errors.push(`${path}.control is not a supported field control.`);
   if (field.onChange) validateAction(field.onChange, `${path}.onChange`, errors, actionNames);
@@ -42,11 +63,7 @@ export function validateField(field, path, errors, actionNames) {
   }
   if (field.control === "numberStepper") validateStepper(field, path, errors);
   if (field.control === "datePicker") {
-    for (const key of ["min", "max", "value"]) {
-      if (field[key] && !(key === "value" && typeof field[key] === "string" && field[key].startsWith("$")) && !validIsoDate(field[key])) {
-        errors.push(`${path}.${key} must be a valid YYYY-MM-DD date${key === "value" ? " or model binding" : ""}.`);
-      }
-    }
+    validateDateProperties(field, path, errors);
   }
   if (["radioGroup", "searchableSelect", "select"].includes(field.control) && (!Array.isArray(field.options) || !field.options.length)) errors.push(`${path}.options must be a non-empty array.`);
   for (const [index, option] of (Array.isArray(field.options) ? field.options : []).entries()) {

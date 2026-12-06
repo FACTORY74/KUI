@@ -111,7 +111,46 @@
         if (!errors.some((error) => error.includes(".color"))) throw new Error("Style override was accepted.");
         if (!invalidArea.some((error) => error.includes(".areaMode"))) throw new Error("Unknown area mode was accepted.");
         if (!invalidStack.some((error) => error.includes("non-negative"))) throw new Error("Negative stacked values were accepted.");
-        createKuiWorkspace({ root: document.querySelector("#test-root"), pages: [page], actions });
+        createKuiWorkspace({
+          root: document.querySelector("#test-root"), pages: [page], actions,
+          workspace: { product: "KUI Workbench" }
+        });
+        const trail = document.querySelector('.kui-appbar nav[aria-label="Current location"]');
+        const product = trail?.querySelector("button");
+        const current = trail?.querySelector('[aria-current="page"]');
+        if (product?.textContent !== "KUI Workbench" || current?.textContent !== "Smoke test") {
+          throw new Error("Application and page breadcrumb is missing.");
+        }
+        const productBounds = product.getBoundingClientRect();
+        const currentBounds = current.getBoundingClientRect();
+        if (Math.abs((productBounds.top + productBounds.bottom) / 2 -
+                     (currentBounds.top + currentBounds.bottom) / 2) > 2 ||
+            parseFloat(getComputedStyle(product).fontSize) < 12) {
+          throw new Error("Application and page breadcrumb is not readable on one line.");
+        }
+        product.textContent = "Long application name ".repeat(20);
+        current.textContent = "Long page name ".repeat(20);
+        const list = trail.querySelector("ol");
+        const appbar = trail.closest(".kui-appbar");
+        list.scrollLeft = list.scrollWidth;
+        if (appbar.scrollWidth > appbar.clientWidth || list.scrollWidth <= list.clientWidth ||
+            list.scrollLeft <= 0 || current.getBoundingClientRect().right > list.getBoundingClientRect().right + 1) {
+          throw new Error(`Long breadcrumb overflow: bar ${appbar.scrollWidth}/${appbar.clientWidth}, ` +
+            `list ${list.scrollWidth}/${list.clientWidth} at ${list.scrollLeft}, ` +
+            `current right ${current.getBoundingClientRect().right}, list right ${list.getBoundingClientRect().right}.`);
+        }
+        product.textContent = "KUI Workbench";
+        current.textContent = "Smoke test";
+        list.scrollLeft = 0;
+        const otherRoot = document.createElement("div");
+        document.body.append(otherRoot);
+        const otherWorkspace = createKuiWorkspace({ root: otherRoot, pages: [page], actions });
+        if (otherRoot.querySelector('.kui-appbar [aria-current="page"]')?.textContent !== "Smoke test" ||
+            otherRoot.querySelector(".kui-appbar .kui-breadcrumb__link")) {
+          throw new Error("Breadcrumb without an application name is incorrect.");
+        }
+        otherWorkspace.destroy();
+        otherRoot.remove();
         const pageLayout = getComputedStyle(document.querySelector(".kui-page"));
         const contentLayout = getComputedStyle(document.querySelector(".kui-page__content"));
         const rowLayout = getComputedStyle(document.querySelector(".kui-row--2"));
@@ -155,8 +194,10 @@
         document.querySelector('[aria-label="Friday, 1 January 2027"]').click();
         document.querySelector('.kui-file-tree__button[aria-level="2"]').click();
         document.querySelector(".kui-button").click();
-        document.querySelector(".kui-dialog__actions button[type=submit]").click();
-        await new Promise((resolve) => setTimeout(resolve, 0));
+        const dialog = document.querySelector(".kui-dialog");
+        const closed = new Promise((resolve) => dialog.addEventListener("close", resolve, { once: true }));
+        dialog.querySelector(".kui-dialog__actions button[type=submit]").click();
+        await closed;
         if (!selected.includes("2027-01-01")) throw new Error("Date callback failed.");
         if (!selected.includes("kui.js")) throw new Error("File callback failed.");
         if (!accepted) throw new Error("Confirmation callback failed.");

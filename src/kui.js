@@ -1,28 +1,17 @@
+import { createWorkspaceRenderers } from "./workspace-renderers.js";
 import { validateDefinition as validateSchema } from "./schema.js";
-import { renderBarChart, renderDonutChart, renderPieChart, renderStackedBarChart } from "./controls/charts.js";
-import { renderLineChart } from "./controls/line-chart.js";
-import { renderMonthCalendar } from "./controls/calendar.js";
-import { createSplitViewRenderer } from "./controls/split-view.js";
-import { createFileExplorerRenderer } from "./controls/file-explorer.js";
 import { createDialog } from "./controls/dialog.js";
 import { controlRegistry } from "./control-registry.js";
 import { toneKinds } from "./control-constants.js";
 import { element } from "./controls/dom.js";
 import { renderShell } from "./shell.js";
-import { createActionRenderers } from "./controls/actions.js";
-import { createDataRenderers } from "./controls/data.js";
-import { createFormRenderers } from "./controls/form.js";
-import { createLayoutRenderers } from "./controls/layout.js";
-import { createInputRenderers } from "./controls/inputs.js";
-import { createNavigationRenderers } from "./controls/navigation.js";
-import { renderLoadingState } from "./controls/loading.js";
-import { renderWikiContent } from "./controls/wiki-content.js";
+import { createControlValues } from "./control-values.js";
 
 export const validateDefinition = validateSchema;
 
 const activeRoots = new WeakMap();
 
-export function createKuiWorkspace({ actions = {}, model = {}, pages, root, workspace = {}, customControls = {} }) {
+export function createKuiWorkspace({ actions = {}, model = {}, pages, root, workspace = {}, customControls }) {
   if (!(root instanceof HTMLElement)) {
     throw new TypeError("KUI requires an HTMLElement root.");
   }
@@ -40,14 +29,12 @@ export function createKuiWorkspace({ actions = {}, model = {}, pages, root, work
       (model.resources !== undefined && (!model.resources || typeof model.resources !== "object" || Array.isArray(model.resources)))) {
     throw new TypeError("KUI model and resources must be objects.");
   }
-  if (!customControls || typeof customControls !== "object" || Array.isArray(customControls)) {
-    throw new TypeError("KUI customControls must be a map of control definitions.");
-  }
-  for (const [name, definition] of Object.entries(customControls)) {
-    if (!name || !definition || typeof definition.validate !== "function" || typeof definition.mount !== "function") {
-      throw new TypeError(`Custom control ${name} requires validate and mount functions.`);
+  for (const name of ["onNavigate", "onValueChange", "onRender"]) {
+    if (workspace[name] !== undefined && typeof workspace[name] !== "function") {
+      throw new TypeError(`KUI workspace.${name} must be a function.`);
     }
   }
+  if (customControls !== undefined) throw new TypeError("KUI custom controls are no longer supported.");
   const pageById = new Map();
   for (const page of pages) {
     if (!page || page.type !== "page" || typeof page.id !== "string" || !page.id.trim()) {
@@ -57,21 +44,19 @@ export function createKuiWorkspace({ actions = {}, model = {}, pages, root, work
     pageById.set(page.id, page);
   }
   const controlValues = new Map();
+  const liveControls = createControlValues();
   const cleanups = new Set();
+  const leaveGuards = new Set();
   const timers = new Set();
-  let pendingMounts = [];
   let destroyed = false;
   let replacing = false;
   let rendering = false;
-  const splitObservers = new Set();
-  const renderSplitView = createSplitViewRenderer({ renderNode, splitObservers, element, clamp });
-  const renderFileExplorer = createFileExplorerRenderer({ element, invokeAction });
   const dialogs = createDialog({ element, statusKinds: toneKinds });
   const iconBaseUrl = workspace.iconBaseUrl ?? "assets/icons";
   const actionNames = new Set(Object.keys(actions));
   const resourceNames = new Set(Object.keys(model.resources ?? {}));
   const invalidPages = pages.flatMap((page) =>
-    validateSchema(page, actionNames, resourceNames, customControls, model.resources ?? {}).map((message) => `${page.id}: ${message}`)
+    validateSchema(page, actionNames, resourceNames, model.resources ?? {}, resolveValue).map((message) => `${page.id}: ${message}`)
   );
 
   if (invalidPages.length > 0) {
@@ -84,20 +69,11 @@ export function createKuiWorkspace({ actions = {}, model = {}, pages, root, work
     throw new Error(`Unknown initial KUI page: ${currentPageId}`);
   }
 
-  const { renderButton, renderIconButton, renderNumberStepper } = createActionRenderers({
-    getValue, setValue, element, iconBaseUrl, iconUrl, invokeAction, notifyValueChange, resolveValue
+  const { ui, splitObservers, resetTableState, clearTableStates } = createWorkspaceRenderers({
+    model, iconBaseUrl, getValue, setValue, invokeAction, notifyValueChange, resolveValue,
+    navigate, renderNode, registerCleanup, registerLeaveGuard, registerValue: liveControls.register,
+    confirmAction: dialogs.confirmAction, showToast, getPageId: () => currentPageId
   });
-  const inputRenderers = createInputRenderers({ getValue, setValue, invokeAction, notifyValueChange, resolveValue });
-  const { renderForm, renderField } = createFormRenderers({
-    element, inputRenderers, invokeAction, notifyValueChange, renderNumberStepper, resolveValue
-  });
-  const { renderMetric, renderProgress, renderNotice, renderTag, renderTable, resetTableState, clearTableStates } = createDataRenderers({
-    element, model, resolveValue, getPageId: () => currentPageId
-  });
-  const { renderContainer, renderPanel, renderSignaturePanel, renderCommandBar, renderControlRow, renderFieldRow } = createLayoutRenderers({
-    element, iconBaseUrl, iconUrl, renderButton, renderField, renderIconButton, renderNode
-  });
-  const navigationRenderers = createNavigationRenderers({ invokeAction, navigate, renderNode, registerCleanup });
 
   const shell = element("div", "kui-shell");
   const toastRegion = element("div", "kui-toast-region");
@@ -117,11 +93,10 @@ export function createKuiWorkspace({ actions = {}, model = {}, pages, root, work
     replacing = true;
     try {
       cleanupRender();
-      pendingMounts = [];
+      liveControls.clear();
       shell.replaceChildren(...renderShell({ currentPageId, navigate, page, pages, renderNode, workspace }));
       replacing = false;
-      for (const mount of pendingMounts) mount();
-      pendingMounts = [];
+      workspace.onRender?.({ pageId: currentPageId });
     } catch (error) {
       replacing = true;
       cleanupRender();
@@ -134,72 +109,13 @@ export function createKuiWorkspace({ actions = {}, model = {}, pages, root, work
   }
 
   function validatePage(page) {
-    const errors = validateSchema(page, actionNames, new Set(Object.keys(model.resources ?? {})), customControls, model.resources ?? {});
+    const errors = validateSchema(page, actionNames, new Set(Object.keys(model.resources ?? {})), model.resources ?? {}, resolveValue);
     if (errors.length) throw new Error(`Invalid KUI definition:\n${errors.join("\n")}`);
   }
-
-  const ui = {
-    ...inputRenderers,
-    ...navigationRenderers,
-    renderBarChart,
-    renderButton,
-    renderCommandBar,
-    renderContainer,
-    renderControlRow,
-    renderCustom,
-    renderDonutChart,
-    renderFieldRow,
-    renderFileExplorer,
-    renderForm,
-    renderIconButton,
-    renderLineChart,
-    renderLoadingState,
-    renderMetric,
-    renderMonthCalendar: (node) => renderMonthCalendar(node, (date) => {
-      if (node.onSelect) invokeAction({ action: node.onSelect }, { date });
-    }),
-    renderNotice,
-    renderNumberStepper,
-    renderPanel,
-    renderPieChart,
-    renderProgress,
-    renderSignaturePanel,
-    renderSplitView,
-    renderStackedBarChart,
-    renderTable,
-    renderTag,
-    renderWikiContent
-  };
 
   function renderNode(node) {
     const descriptor = controlRegistry[node.type];
     return descriptor ? descriptor.render(node, ui) : element("div", "kui-error", `Unsupported KUI node: ${node.type}`);
-  }
-
-  function renderCustom(node) {
-    const host = element("div", "kui-custom-control");
-    const shadow = host.attachShadow({ mode: "open" });
-    const definition = customControls[node.control];
-    const pageId = currentPageId;
-    pendingMounts.push(() => {
-      let active = true;
-      const cleanup = definition.mount({
-        root: shadow, props: node.props, model, pageId,
-        invokeAction: (action, payload = {}) => {
-          if (!active || destroyed) throw new Error(`Custom control ${node.control} is no longer mounted.`);
-          if (typeof action !== "string" || !action || !payload || typeof payload !== "object" || Array.isArray(payload) ||
-              ["action", "model", "pageId"].some((key) => Object.prototype.hasOwnProperty.call(payload, key))) {
-            throw new TypeError("Custom control actions require a name and a payload without reserved properties.");
-          }
-          return invokeAction({ action }, payload);
-        }
-      });
-      if (cleanup !== undefined && typeof cleanup !== "function") {
-        throw new TypeError(`Custom control ${node.control} mount() must return a cleanup function or undefined.`);
-      }
-      registerCleanup(() => { active = false; if (cleanup) cleanup(); });
-    });
-    return host;
   }
 
   async function invokeAction(node, extra = {}) {
@@ -210,13 +126,22 @@ export function createKuiWorkspace({ actions = {}, model = {}, pages, root, work
       return actionFailure(`No host action is registered for “${node.action}”.`);
     }
 
+    if (node.valueRefs) {
+      try {
+        const snapshot = liveControls.capture(node.valueRefs);
+        if (snapshot.invalid !== undefined) return actionFailure(`Check ${snapshot.invalid} before continuing.`);
+        extra = { ...extra, controlValues: snapshot.values };
+      } catch (error) {
+        return actionFailure(error instanceof Error ? error.message : "Could not read control values.");
+      }
+    }
     if (node.confirm && !await dialogs.confirmAction(node)) {
       return;
     }
     if (destroyed) return;
 
     try {
-      const result = await handler({ ...extra, action: node.action, model, pageId });
+      const result = await handler({ ...node.payload, ...extra, action: node.action, model, pageId, controlId: node.id });
       if (result !== undefined && result !== null) {
         if (typeof result !== "object" || Array.isArray(result) ||
             (result.message !== undefined && typeof result.message !== "string") ||
@@ -239,7 +164,7 @@ export function createKuiWorkspace({ actions = {}, model = {}, pages, root, work
   }
 
   async function notifyValueChange(node, value) {
-    if (node.onChange) return invokeAction({ action: node.onChange }, { value });
+    if (node.onChange) return invokeAction({ action: node.onChange, id: node.id ?? node.name, valueRefs: node.valueRefs }, { value });
   }
 
   function navigate(pageId) {
@@ -248,6 +173,7 @@ export function createKuiWorkspace({ actions = {}, model = {}, pages, root, work
     if (!pageById.has(pageId)) throw new Error(`Unknown KUI page: ${pageId}`);
     validatePage(pageById.get(pageId));
     currentPageId = pageId;
+    workspace.onNavigate?.(pageId);
     renderWorkspace();
   }
 
@@ -257,7 +183,17 @@ export function createKuiWorkspace({ actions = {}, model = {}, pages, root, work
     if (tone !== undefined && !toneKinds.has(tone)) throw new TypeError("KUI toast tone is not supported.");
     const toast = element("div", `kui-toast kui-toast--${tone ?? "info"}`, message);
     toastRegion.append(toast);
-    const timer = window.setTimeout(() => { timers.delete(timer); toast.remove(); }, 4200);
+    let timer;
+    const expire = () => {
+      timers.delete(timer);
+      if (root.closest("[hidden]")) {
+        timer = window.setTimeout(expire, 4200);
+        timers.add(timer);
+      } else {
+        toast.remove();
+      }
+    };
+    timer = window.setTimeout(expire, 4200);
     timers.add(timer);
   }
 
@@ -275,10 +211,31 @@ export function createKuiWorkspace({ actions = {}, model = {}, pages, root, work
     let values = controlValues.get(currentPageId);
     if (!values) { values = new WeakMap(); controlValues.set(currentPageId, values); }
     values.set(node, value);
+    workspace.onValueChange?.({ node, value, pageId: currentPageId });
   }
 
   function registerCleanup(cleanup) {
     cleanups.add(cleanup);
+  }
+
+  function registerLeaveGuard(guard) {
+    leaveGuards.add(guard);
+    registerCleanup(() => leaveGuards.delete(guard));
+  }
+
+  async function confirmLeave({ prompt = true } = {}) {
+    assertActive();
+    let unsaved = false;
+    for (const guard of leaveGuards) {
+      if (await guard()) unsaved = true;
+    }
+    if (!unsaved) return true;
+    if (!prompt) return false;
+    return dialogs.confirmAction({ confirm: {
+      title: "Discard unsaved changes?",
+      message: "The current application has unsaved changes.",
+      confirmLabel: "Discard", tone: "warning"
+    } });
   }
 
   function cleanupRender() {
@@ -290,7 +247,6 @@ export function createKuiWorkspace({ actions = {}, model = {}, pages, root, work
       try { cleanup(); } catch (error) { errors.push(error); }
     }
     cleanups.clear();
-    pendingMounts = [];
     if (errors.length) throw new AggregateError(errors, "KUI control cleanup failed.");
   }
 
@@ -333,21 +289,6 @@ export function createKuiWorkspace({ actions = {}, model = {}, pages, root, work
 
   try { renderWorkspace(); }
   catch (error) { destroy(); throw error; }
-  return { navigate, refresh: renderWorkspace, resetState, showToast, destroy };
-}
-
-function clamp(value, minimum, maximum) {
-  return Math.min(Math.max(value, minimum), maximum);
-}
-
-function iconUrl(iconName, baseUrl) {
-  const suffix = "-svgrepo-com.svg";
-  const name = String(iconName ?? "").replace(suffix, "");
-
-  if (!/^[a-z0-9-]+$/.test(name)) {
-    throw new Error(`Invalid KUI icon name: ${iconName}`);
-  }
-
-  return `${baseUrl.replace(/\/$/, "")}/${name}${suffix}`;
+  return { navigate, refresh: renderWorkspace, resetState, showToast, confirmLeave, destroy };
 }
 
