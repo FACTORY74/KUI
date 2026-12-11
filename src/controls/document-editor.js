@@ -251,6 +251,16 @@ export function createDocumentEditorRenderer({ createIconButton, renderSplitView
     bullet.addEventListener("click", () => transformLines("bullet"));
     indent.addEventListener("click", () => transformLines("indent"));
     outdent.addEventListener("click", () => transformLines("outdent"));
+    input.addEventListener("keydown", (event) => {
+      if (event.altKey || event.metaKey) return;
+      const indentSelection = !event.shiftKey &&
+        ((event.key === "Tab" && !event.ctrlKey) || (event.ctrlKey && event.key === "]"));
+      const outdentSelection = (event.key === "Tab" && event.shiftKey && !event.ctrlKey) ||
+        (event.ctrlKey && !event.shiftKey && event.key === "[");
+      if (!indentSelection && !outdentSelection) return;
+      event.preventDefault();
+      transformLines(indentSelection ? "indent" : "outdent");
+    });
     function insertText(value) {
       replaceText(value, input.selectionStart, input.selectionEnd, false);
     }

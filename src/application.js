@@ -52,7 +52,32 @@ function updateModel(model, next) {
 }
 
 function definitionOf(app) {
-  return JSON.stringify([app.name, app.pages, app.actions, app.callbackUrl]);
+  return JSON.stringify([app.name, app.pages, app.actions, app.callbackUrl, app.uiExtension]);
+}
+
+async function loadUiExtension(extension) {
+  if (!extension) return { controls: {} };
+  const module = await import(extension.module);
+  if (!module.controls || typeof module.controls !== "object" || Array.isArray(module.controls)) {
+    throw new Error("Application UI extension must export a controls object.");
+  }
+  for (const [type, definition] of Object.entries(extension.controls)) {
+    const properties = module.controls[type]?.properties;
+    if (!Array.isArray(properties) || JSON.stringify(properties) !== JSON.stringify(definition.properties)) {
+      throw new Error(`Application UI extension contract mismatch for ${type}.`);
+    }
+  }
+  if (module.stylesheet) {
+    const id = `kui-extension-style-${encodeURIComponent(module.stylesheet)}`;
+    if (!document.getElementById(id)) {
+      const link = document.createElement("link");
+      link.id = id;
+      link.rel = "stylesheet";
+      link.href = module.stylesheet;
+      document.head.append(link);
+    }
+  }
+  return module;
 }
 
 async function loadApp(appId, knownRevision) {
@@ -84,9 +109,11 @@ async function openApp(appId, suppliedApp, serverRevision = appRevisions.get(app
   }
 
   const model = app.model;
+  const extension = await loadUiExtension(app.uiExtension);
   let nextWorkspace;
   const appRoot = document.createElement("div");
   appRoot.className = "kui-app-workspace";
+  if (typeof extension.workspaceClass === "string") appRoot.classList.add(extension.workspaceClass);
   const initialPage = app.pages.some((page) => page.id === new URL(location.href).searchParams.get("page"))
     ? new URL(location.href).searchParams.get("page") : app.pages[0].id;
   const nextEntry = {
@@ -131,7 +158,7 @@ async function openApp(appId, suppliedApp, serverRevision = appRevisions.get(app
     return feedback;
     }]));
   nextWorkspace = createKuiWorkspace({
-    root: appRoot, pages: app.pages, model, actions,
+    root: appRoot, pages: app.pages, model, actions, customControls: extension.controls,
     workspace: {
       product: app.name,
       schemaVersion: app.schemaVersion,

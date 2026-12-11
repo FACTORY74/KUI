@@ -10,7 +10,9 @@
     "onBrowse",
     "onBrowseFolders",
     "onOpen",
-    "onSave"
+    "onSave",
+    "onMove",
+    "onAction"
   ],
   "actionCollections": {
     "menuButton": {
@@ -187,6 +189,7 @@
       "id",
       "navLabel",
       "navHidden",
+      "chrome",
       "title",
       "subtitle",
       "description",

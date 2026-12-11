@@ -5,6 +5,7 @@ import logging
 import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from logging.handlers import RotatingFileHandler
+from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import unquote, urlsplit
 
@@ -161,10 +162,36 @@ class KuiHandler(SimpleHTTPRequestHandler):
             else:
                 self.respond(200, app, {"ETag": f'"{revision}"'})
             return
-        if path == "/" or path == "/index.html" or path.startswith(("/src/", "/assets/")):
+        app_resource = path.strip("/").split("/")
+        if len(app_resource) >= 3 and app_resource[0] == "apps" and APP_ID.fullmatch(app_resource[1]):
+            root = self.kui_server.app_roots.get(app_resource[1])
+            relative = Path(*app_resource[2:])
+            target = (root / relative).resolve() if root is not None else None
+            if root is not None and target.is_file() and root in target.parents:
+                return self.copyfile_response(target)
+            self.respond(404, {"error": "Not found."})
+            return
+        example_path = path.strip("/").split("/")
+        is_example_resource = (
+            len(example_path) >= 4 and example_path[0] == "examples" and example_path[2] == "assets"
+        ) or (
+            len(example_path) == 3 and example_path[0] == "examples" and path.endswith((".css", ".js"))
+        )
+        if path == "/" or path == "/index.html" or path.startswith(("/src/", "/assets/")) or is_example_resource:
             if ".." not in path.split("/") and "\\" not in path and "\x00" not in path:
                 return super().do_GET()
         self.respond(404, {"error": "Not found."})
+
+    def copyfile_response(self, path):
+        content_type = self.guess_type(str(path))
+        body = path.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(body)
 
     def do_HEAD(self):
         self.respond(405, {"error": "HEAD is not supported."})
@@ -190,6 +217,7 @@ class KuiHandler(SimpleHTTPRequestHandler):
             return
         try:
             app = self.read_json()
+            self.kui_server.validate_extension_module(parts[2], app)
             with self.kui_server.registration_lock:
                 revision = self.kui_server.store.put(parts[2], app)
                 self.kui_server.metrics.add_app(parts[2])
@@ -264,8 +292,9 @@ class KuiHandler(SimpleHTTPRequestHandler):
 
 
 class KuiHTTPServer(ThreadingHTTPServer):
-    def __init__(self, address, store, data_dir):
+    def __init__(self, address, store, data_dir, app_roots=None):
         self.store = store
+        self.app_roots = {app_id: Path(root).resolve() for app_id, root in (app_roots or {}).items()}
         self.settings = SettingsStore(data_dir / "settings.json")
         log_dir = data_dir / "logs"
         log_dir.mkdir(parents=True, exist_ok=True)
@@ -283,6 +312,17 @@ class KuiHTTPServer(ThreadingHTTPServer):
             self.log_handler.close()
             raise
         self.watchdog = HealthWatchdog(self.logger, self.metrics, self.retire_application)
+
+    def validate_extension_module(self, app_id, app):
+        extension = app.get("uiExtension") if isinstance(app, dict) else None
+        module = extension.get("module") if isinstance(extension, dict) else None
+        if not isinstance(module, str) or not module.startswith("/apps/"):
+            return
+        parts = module.strip("/").split("/")
+        root = self.app_roots.get(app_id)
+        target = (root.joinpath(*parts[2:])).resolve() if root is not None else None
+        if parts[1] != app_id or root is None or not target.is_file() or root not in target.parents:
+            raise ValueError("uiExtension.module is not available from this application's mounted root.")
 
     def retire_application(self, app_id, state):
         with self.registration_lock:
@@ -302,10 +342,10 @@ class KuiHTTPServer(ThreadingHTTPServer):
             self.log_handler.close()
 
 
-def create_server(port, data_dir, host="127.0.0.1"):
+def create_server(port, data_dir, host="127.0.0.1", app_roots=None):
     if type(port) is not int or not 0 <= port <= 65535:
         raise ValueError("Port must be an integer from 0 to 65535.")
     validate_settings({"host": host, "port": port or 1})
-    return KuiHTTPServer((host, port), AppStore(), data_dir)
+    return KuiHTTPServer((host, port), AppStore(), data_dir, app_roots=app_roots)
 
 

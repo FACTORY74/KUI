@@ -1,7 +1,9 @@
 # KUI
 
 KUI is a standalone local UI application. Other applications register JSON page
-definitions and handle named UI events over HTTP; KUI owns all rendering and styling.
+definitions and handle named UI events over HTTP. KUI owns the shared shell, standard
+controls and baked-in theme; trusted local applications may supply specialised UI
+extensions for domain-specific surfaces.
 
 The baked-in theme is inspired by KoreUI's dense dark workbench language: a monospace
 interface, square controls, fine borders and a green technical accent. It is intentionally
@@ -28,6 +30,9 @@ The application picker includes KUI's own dashboard, showing registered applicat
 their health and callback addresses, REST endpoints, and traffic. Its listener form
 saves a loopback IPv4 address and port for the next restart in `~/.kui/settings.json`.
 `--host` and `--port` override the saved values for the current run.
+Use `--app-root APP_ID=PATH` to mount a trusted application's local extension
+directory as `/apps/APP_ID/`; for KonX this is
+`--app-root konx=C:\Util\GithubRepos\KONX\ui`.
 
 Switching applications retains their workspace state, including unsaved edits, in the
 current browser tab. Autosave continues while another application is selected. Reloading
@@ -83,7 +88,8 @@ py -3 examples\notepad\notepad.py --directory "C:\path\to\folder"
 The explorer starts in the current folder unless `--directory` is supplied. Open a file
 by selecting it; Close file clears the editor, Save writes it back, and Bullets, Indent
 and Outdent edit selected lines. Indent adds four spaces; Outdent removes up to four
-spaces or one leading tab.
+spaces or one leading tab. Use Tab or Ctrl+] to indent, and Shift+Tab or Ctrl+[ to
+outdent, for the selected lines or the current line.
 Close is available when a file is open; Save is available when that file has unsaved changes.
 Drag the divider or use its arrow keys to resize the file explorer.
 Choose folder opens KUI's folder selector; browse with Up and the folder list, or enter
@@ -105,6 +111,20 @@ as with KUI, use it only in a trusted local environment. Start KUI before the ex
 restart the example to register it again after KUI restarts.
 Notepad registers a `documentEditor` through the KUI API and provides file callbacks;
 the editor's interface and styling are supplied by KUI and are available to other applications.
+
+### Chess example
+
+The Chess example demonstrates an application-owned graphic board, keyboard-accessible
+click-to-move, drag/drop, SVG piece assets, local clocks and game setup. Install its
+example-only dependency and start it after KUI:
+
+```text
+py -3 -m pip install -r examples\chess\requirements.txt
+py -3 -m examples.chess.chess
+```
+
+It uses `python-chess` for standard legal moves and game outcomes. See
+[the Chess architecture](examples/chess/architecture.md) for the control and host boundaries.
 
 `kui_server.py` starts the KUI application; `kui_service/` separates the HTTP API,
 contract checks, in-memory application state and callback transport. `src/application.js` manages
@@ -143,12 +163,26 @@ letters, digits, `.`, `_` or `-` and start with a letter or digit. The JSON body
 }
 ```
 
+For a specialised local UI surface, add a `uiExtension` declaration. Its module must
+live under `/examples/<name>/`, and its control-property lists are checked against the
+loaded module before KUI creates the workspace. See [UI extensions](docs/ui-extensions.md)
+for the module API and a complete boundary description.
+
+```json
+"uiExtension": {
+  "module": "/examples/example/example-ui.js",
+  "controls": {
+    "exampleBoard": { "properties": ["label", "items", "onMove"] }
+  }
+}
+```
+
 Every control and form field requires a unique `id` within the application; pages have
-unique page IDs. Actions must be listed in `actions`. KUI rejects custom controls,
-unknown control properties and unsupported schema versions. Date picker bounds and
+unique page IDs. Actions must be listed in `actions`. KUI rejects unknown standard
+controls, unknown properties and unsupported schema versions. Date picker bounds and
 values and table row-link URLs are checked at registration as well as rendering; other
 specialised control constraints are checked when rendering, and errors are displayed in KUI. New drawing types
-must be implemented in KUI.
+must use a [trusted local UI extension](docs/ui-extensions.md).
 
 Table columns can render row-specific links or action buttons; see
 [table row links and actions](architecture.md#table-row-links-and-actions).
@@ -196,7 +230,9 @@ whole values. A callback must return one of `model` or `modelPatch`, not both.
 Buttons and icon buttons can include a JSON `payload` object whose fields are included
 in the event. `action`, `model`, `pageId`, `controlId` and `appId` are reserved.
 Do not use `payload.controlValues` when `valueRefs` is present.
-Application definitions cannot supply CSS, classes or executable UI code.
+Standard application definitions cannot supply CSS, classes or executable UI code. A
+trusted local `uiExtension` is the explicit exception for a domain-specific renderer;
+see [UI extensions](docs/ui-extensions.md). It is not a remote-plugin facility.
 
 ## Dense controls and icons
 

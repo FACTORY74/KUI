@@ -12,7 +12,7 @@ class AppStore:
         self.revisions = {}
 
     def put(self, app_id, app):
-        validate_app(app)
+        validate_app(app, app_id)
         with self.lock:
             self.apps[app_id] = app
             self.revisions[app_id] = self.revisions.get(app_id, 0) + 1

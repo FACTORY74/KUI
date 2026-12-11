@@ -30,13 +30,21 @@ in memory for the dashboard's rolling chart. Listener settings are saved for res
 IPv4 loopback addresses until network access and authentication are designed.
 
 The API currently has no authentication and is intended only for a trusted local
-environment. Business logic remains in the connected application. KUI owns all visual
-controls; custom controls and application-provided CSS are not supported. The existing
+environment. Business logic remains in the connected application. KUI owns its shell,
+standard visual controls and tokenised theme. A trusted local application may instead
+declare a `uiExtension` for a specialised domain surface; the extension owns its custom
+controls, assets and scoped stylesheet. This is deliberately not a remote-plugin or
+general theming facility. See [UI extensions](docs/ui-extensions.md). The existing
 showcase is the separate example application in `examples/showcase.py`, with its
 configuration in `examples/showcase.json` and page definitions in `examples/pages/`.
+Production extensions stay with their owning application. KUI mounts each one only
+when started with `--app-root APP_ID=PATH`, serving it as `/apps/APP_ID/` and requiring
+that application to register the matching extension module.
 
-The versioned `src/control-manifest.json` supplies control and field properties to both
-the server and browser. The browser registry maps controls to renderers and validators.
+The versioned `src/control-manifest.json` supplies standard-control and field properties
+to both the server and browser. The browser registry maps standard controls to renderers
+and validators, then merges a registered application's declared extension controls for
+that workspace only.
 The server checks registration structure and date picker properties; additional
 specialised validation runs in the renderer. Page padding,
 row and stack gaps, and panel-body padding and gaps share `--kui-layout-spacing`;
@@ -52,10 +60,11 @@ serialization, `src/application.js` synchronizes registered applications, and
 
 An application registers a JSON definition with `PUT /api/apps/{appId}` and runs a
 local HTTP callback service. The callback URL must accept both health-check `HEAD`
-requests and event `POST` requests. KUI owns the interface; the application owns its
-data, validation rules and domain operations. See [README.md](README.md) for the full
-registration and callback contract and [the showcase](examples/showcase.py) for an
-example application.
+requests and event `POST` requests. KUI owns the standard interface; the application
+owns its data, validation rules and domain operations, plus any declared extension UI.
+See [README.md](README.md) for the full registration and callback contract,
+[UI extensions](docs/ui-extensions.md) for specialised rendering, and
+[the showcase](examples/showcase.py) for an example application.
 
 ### Icons
 

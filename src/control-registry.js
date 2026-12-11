@@ -226,6 +226,9 @@ function validatePage(node, path, { errors }) {
   if (node.navHidden !== undefined && typeof node.navHidden !== "boolean") {
     errors.push(`${path}.navHidden must be true or false.`);
   }
+  if (node.chrome !== undefined && !["standard", "minimal"].includes(node.chrome)) {
+    errors.push(`${path}.chrome must be standard or minimal.`);
+  }
 }
 
 function validateDocumentEditor(node, path, { errors, actionNames }) {

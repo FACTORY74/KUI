@@ -45,6 +45,7 @@ export function renderShell({ currentPageId, navigate, page, pages, renderNode, 
   main.append(renderNode(compactEditor ? { ...page, title: undefined } : page));
 
   if (editorPage) return compactEditor ? [appbar, main] : [topbar, appbar, main];
+  if (page.chrome === "minimal") return [appbar, main];
 
   const statusbar = element("footer", "kui-statusbar");
   statusbar.append(

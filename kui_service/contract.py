@@ -46,13 +46,48 @@ def valid_service_url(value):
         return False
 
 
-def controls(node):
+def extension_controls(app, app_id=None):
+    extension = app.get("uiExtension")
+    if extension is None:
+        return {}
+    if not isinstance(extension, dict) or set(extension) != {"module", "controls"}:
+        raise ValueError("uiExtension requires module and controls.")
+    module = extension["module"]
+    example_module = isinstance(module, str) and re.fullmatch(r"/examples/[a-z0-9-]+/[a-z0-9-]+\.js", module, re.I)
+    app_module = isinstance(module, str) and re.fullmatch(r"/apps/[A-Za-z0-9][A-Za-z0-9._-]{0,63}/[^\\/]+\.js", module)
+    if not example_module and not app_module:
+        raise ValueError("uiExtension.module must be a trusted local JavaScript module.")
+    if app_module and app_id is not None and module.split("/")[2] != app_id:
+        raise ValueError("uiExtension.module must be mounted for the registered application.")
+    definitions = extension["controls"]
+    if not isinstance(definitions, dict) or not definitions:
+        raise ValueError("uiExtension.controls must be a non-empty object.")
+    result = {}
+    for kind, definition in definitions.items():
+        if (not isinstance(kind, str) or not re.fullmatch(r"[a-z][A-Za-z0-9]*", kind)
+                or kind in CONTROL_PROPERTIES or not isinstance(definition, dict)
+                or set(definition) != {"properties"}):
+            raise ValueError("uiExtension contains an invalid control definition.")
+        properties = definition["properties"]
+        if (not isinstance(properties, list) or not properties
+                or any(not isinstance(item, str) or not item for item in properties)
+                or len(set(properties)) != len(properties)):
+            raise ValueError(f"uiExtension control {kind} must declare unique properties.")
+        result[kind] = set(properties)
+    return result
+
+
+def controls(node, custom_controls=None):
     if not isinstance(node, dict):
         raise ValueError("Each control must be an object.")
     kind = node.get("type")
-    if not isinstance(kind, str) or kind not in CONTROL_PROPERTIES:
+    if not isinstance(kind, str):
         raise ValueError(f"Unknown control type: {kind}")
-    unknown = set(node) - set(CONTROL_PROPERTIES[kind]) - {"type", "id"}
+    custom_controls = custom_controls or {}
+    properties = CONTROL_PROPERTIES.get(kind, custom_controls.get(kind))
+    if properties is None:
+        raise ValueError(f"Unknown control type: {kind}")
+    unknown = set(node) - set(properties) - {"type", "id"}
     if unknown:
         raise ValueError(f"Unsupported {kind} properties: {', '.join(sorted(unknown))}")
     yield node
@@ -60,7 +95,7 @@ def controls(node):
     if not isinstance(children, list):
         raise ValueError(f"{kind}.children must be an array.")
     for child in children:
-        yield from controls(child)
+        yield from controls(child, custom_controls)
     if kind in {"form", "fieldRow"}:
         fields = node.get("fields")
         if not isinstance(fields, list):
@@ -70,7 +105,7 @@ def controls(node):
                 raise ValueError(f"{kind} contains an invalid field.")
             yield field
     if kind == "disclosure":
-        yield from controls(node.get("content"))
+        yield from controls(node.get("content"), custom_controls)
     if kind in {"tabs", "splitView"}:
         key = "tabs" if kind == "tabs" else "panes"
         entries = node.get(key)
@@ -79,7 +114,7 @@ def controls(node):
         for entry in entries:
             if not isinstance(entry, dict):
                 raise ValueError(f"{kind}.{key} entries must be objects.")
-            yield from controls(entry.get("content"))
+            yield from controls(entry.get("content"), custom_controls)
 
 
 def control_actions(node):
@@ -127,11 +162,14 @@ def validate_value_refs(node, value_targets):
         raise ValueError("valueRefs must reference value controls on the same page.")
 
 
-def validate_app(app):
+def validate_app(app, app_id=None):
     if not isinstance(app, dict):
         raise ValueError("Application definition must be an object.")
-    if set(app) != {"schemaVersion", "name", "pages", "model", "actions", "callbackUrl"}:
+    if set(app) - {"schemaVersion", "name", "pages", "model", "actions", "callbackUrl", "uiExtension"}:
+        raise ValueError("Application contains unsupported properties.")
+    if not {"schemaVersion", "name", "pages", "model", "actions", "callbackUrl"} <= set(app):
         raise ValueError("Application requires schemaVersion, name, pages, model, actions and callbackUrl.")
+    custom_controls = extension_controls(app, app_id)
     if type(app["schemaVersion"]) is not int or app["schemaVersion"] != 1:
         raise ValueError("Unsupported application schema version.")
     if not isinstance(app["name"], str) or not app["name"].strip():
@@ -160,8 +198,10 @@ def validate_app(app):
             raise ValueError("Page ids must be unique non-empty strings.")
         if "navHidden" in page and not isinstance(page["navHidden"], bool):
             raise ValueError("Page navHidden must be true or false.")
+        if page.get("chrome") not in {None, "standard", "minimal"}:
+            raise ValueError("Page chrome must be standard or minimal.")
         page_ids.add(page_id)
-        page_controls = list(controls(page))
+        page_controls = list(controls(page, custom_controls))
         field_ids = {
             id(field) for control in page_controls if control.get("type") in {"form", "fieldRow"}
             for field in control["fields"]
@@ -246,7 +286,7 @@ def event_allowed(app, event):
         return False
     return any(
         control.get("id") == event.get("controlId") and event.get("action") in control_actions(control)
-        for control in controls(page)
+        for control in controls(page, extension_controls(app))
     )
 
 

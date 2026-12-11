@@ -2,6 +2,7 @@ import { createWorkspaceRenderers } from "./workspace-renderers.js";
 import { validateDefinition as validateSchema } from "./schema.js";
 import { createDialog } from "./controls/dialog.js";
 import { controlRegistry } from "./control-registry.js";
+import { createControlRegistry } from "./controls/descriptor.js";
 import { toneKinds } from "./control-constants.js";
 import { element } from "./controls/dom.js";
 import { renderShell } from "./shell.js";
@@ -11,7 +12,7 @@ export const validateDefinition = validateSchema;
 
 const activeRoots = new WeakMap();
 
-export function createKuiWorkspace({ actions = {}, model = {}, pages, root, workspace = {}, customControls }) {
+export function createKuiWorkspace({ actions = {}, model = {}, pages, root, workspace = {}, customControls = {} }) {
   if (!(root instanceof HTMLElement)) {
     throw new TypeError("KUI requires an HTMLElement root.");
   }
@@ -34,7 +35,17 @@ export function createKuiWorkspace({ actions = {}, model = {}, pages, root, work
       throw new TypeError(`KUI workspace.${name} must be a function.`);
     }
   }
-  if (customControls !== undefined) throw new TypeError("KUI custom controls are no longer supported.");
+  if (!customControls || typeof customControls !== "object" || Array.isArray(customControls)) {
+    throw new TypeError("KUI custom controls must be an object.");
+  }
+  for (const [type, descriptor] of Object.entries(customControls)) {
+    if (!/^[a-z][A-Za-z0-9]*$/.test(type) || controlRegistry[type] || !descriptor ||
+        typeof descriptor.render !== "function" || !Array.isArray(descriptor.properties) ||
+        descriptor.properties.some((property) => typeof property !== "string" || !property)) {
+      throw new TypeError(`Invalid custom KUI control: ${type}`);
+    }
+  }
+  const registry = createControlRegistry({ ...controlRegistry, ...customControls });
   const pageById = new Map();
   for (const page of pages) {
     if (!page || page.type !== "page" || typeof page.id !== "string" || !page.id.trim()) {
@@ -56,7 +67,7 @@ export function createKuiWorkspace({ actions = {}, model = {}, pages, root, work
   const actionNames = new Set(Object.keys(actions));
   const resourceNames = new Set(Object.keys(model.resources ?? {}));
   const invalidPages = pages.flatMap((page) =>
-    validateSchema(page, actionNames, resourceNames, model.resources ?? {}, resolveValue).map((message) => `${page.id}: ${message}`)
+    validateSchema(page, actionNames, resourceNames, model.resources ?? {}, resolveValue, registry).map((message) => `${page.id}: ${message}`)
   );
 
   if (invalidPages.length > 0) {
@@ -109,12 +120,12 @@ export function createKuiWorkspace({ actions = {}, model = {}, pages, root, work
   }
 
   function validatePage(page) {
-    const errors = validateSchema(page, actionNames, new Set(Object.keys(model.resources ?? {})), model.resources ?? {}, resolveValue);
+    const errors = validateSchema(page, actionNames, new Set(Object.keys(model.resources ?? {})), model.resources ?? {}, resolveValue, registry);
     if (errors.length) throw new Error(`Invalid KUI definition:\n${errors.join("\n")}`);
   }
 
   function renderNode(node) {
-    const descriptor = controlRegistry[node.type];
+    const descriptor = registry[node.type];
     return descriptor ? descriptor.render(node, ui) : element("div", "kui-error", `Unsupported KUI node: ${node.type}`);
   }
 

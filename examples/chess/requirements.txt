@@ -1,0 +1,4 @@
+# Install with: py -3 -m pip install -r examples\chess\requirements.txt
+# Run with:     py -3 -m examples.chess.chess
+# If using `python` instead of `py -3`, install with that same interpreter first.
+python-chess==1.999

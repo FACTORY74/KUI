@@ -7,6 +7,6 @@ import { createDocumentEditorRenderer } from "./document-editor.js";
  */
 export function createFirstPartyRenderers(dependencies) {
   return {
-    renderDocumentEditor: createDocumentEditorRenderer(dependencies)
+    renderDocumentEditor:  createDocumentEditorRenderer(dependencies)
   };
 }

@@ -66,7 +66,7 @@ if manifest.get("schemaVersion") != 1 or set(manifest.get("controls", {})) != ty
 if any(name in {"style", "className", "color", "background", "padding"}
        for values in manifest["controls"].values() for name in values):
     errors.append("Public controls may not expose visual override properties.")
-if "controlRegistry[node.type]" not in schema or "controlRegistry[node.type]" not in kui:
+if "registry[node.type]" not in schema or "registry[node.type]" not in kui:
     errors.append("Validation and rendering must both use the control registry.")
 
 icon_dir = ROOT / "assets" / "icons"

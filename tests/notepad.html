@@ -475,6 +475,39 @@
         if (input.value !== "    - first\n    - second") throw new Error("Indent must add four spaces to each selected line.");
         button("Outdent").click();
         if (input.value !== "- first\n- second") throw new Error("Outdent did not apply to selected lines.");
+        const shortcut = (key, options = {}) => {
+          const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...options });
+          input.dispatchEvent(event);
+          if (!event.defaultPrevented) throw new Error(`Editor shortcut ${key} did not prevent its default action.`);
+        };
+        edit(input, "first\nsecond\nthird");
+        input.setSelectionRange(1, 10);
+        shortcut("Tab");
+        if (input.value !== "    first\n    second\nthird") {
+          throw new Error("Tab did not indent every selected line by four spaces.");
+        }
+        shortcut("Tab", { shiftKey: true });
+        if (input.value !== "first\nsecond\nthird") {
+          throw new Error("Shift+Tab did not outdent every selected line by four spaces.");
+        }
+        shortcut("]", { ctrlKey: true });
+        if (input.value !== "    first\n    second\nthird") {
+          throw new Error("Ctrl+] did not indent every selected line by four spaces.");
+        }
+        shortcut("[", { ctrlKey: true });
+        if (input.value !== "first\nsecond\nthird") {
+          throw new Error("Ctrl+[ did not outdent every selected line by four spaces.");
+        }
+        edit(input, "first\nsecond");
+        input.setSelectionRange(7, 7);
+        shortcut("Tab");
+        if (input.value !== "first\n    second") {
+          throw new Error("Tab did not indent the current line by four spaces.");
+        }
+        shortcut("Tab", { shiftKey: true });
+        if (input.value !== "first\nsecond") {
+          throw new Error("Shift+Tab did not outdent the current line by four spaces.");
+        }
         edit(input, "      one\n   two\n\tthree\nfour");
         input.setSelectionRange(0, input.value.length);
         button("Outdent").click();

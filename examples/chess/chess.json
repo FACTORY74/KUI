@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "name": "KUI Chess",
+  "actions": ["chess.move", "chess.new", "chess.reset", "chess.undo"],
+  "uiExtension": {
+    "module": "/examples/chess/chess-ui.js",
+    "controls": {
+      "chessBoard": { "properties": ["label", "position", "turn", "humanSide", "lastMove", "legalMoves", "onMove", "pieceAssets", "disabled"] },
+      "chessClock": { "properties": ["label", "clock"] }
+    }
+  },
+  "model": {},
+  "pages": [{
+    "type": "page",
+    "id": "game",
+    "chrome": "minimal",
+    "title": "",
+    "subtitle": "DRAG A PIECE OR SELECT A SOURCE AND DESTINATION",
+    "children": [
+      {
+        "type": "row",
+        "id": "game-layout",
+        "columns": 2,
+        "children": [
+          {
+            "type": "chessBoard",
+            "id": "board",
+            "label": "Chess board",
+            "position": "$chess.position",
+            "turn": "$chess.turn",
+            "humanSide": "$chess.humanSide",
+            "lastMove": "$chess.lastMove",
+            "legalMoves": "$chess.legalMoves",
+            "onMove": "chess.move",
+            "pieceAssets": "/examples/chess/assets"
+          },
+          {
+            "type": "stack",
+            "id": "game-status",
+            "children": [
+              { "type": "chessClock", "id": "clock", "label": "Game clock", "clock": "$chess.clock" },
+              {
+                "type": "panel",
+                "id": "setup-panel",
+                "title": "Clock setup",
+                "children": [{
+                  "type": "form",
+                  "id": "setup",
+                  "submitAction": "chess.new",
+                  "submitLabel": "Start new game",
+                  "fields": [
+                    { "id": "minutes", "name": "minutes", "label": "Minutes per side", "control": "numberStepper", "value": 5, "min": 1, "max": 60, "step": 1, "required": true },
+                    { "id": "play-as-white", "name": "playAsWhite", "label": "Play as White", "control": "switch", "value": true }
+                  ]
+                }]
+              },
+              { "type": "metric", "id": "turn", "label": "GAME STATUS", "value": "$chess.status", "detail": "$chess.history" },
+              {
+                "type": "controlRow",
+                "id": "game-actions",
+                "label": "Game actions",
+                "children": [
+                  { "type": "button", "id": "undo", "label": "Undo", "action": "chess.undo" },
+                  { "type": "button", "id": "reset", "label": "Reset", "tone": "subtle", "action": "chess.reset" }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }]
+}

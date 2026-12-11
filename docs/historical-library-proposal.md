@@ -2,8 +2,10 @@
 
 
 Everything below this heading records the earlier library-based proposal. It is not the
-current architecture: in particular, its custom extensions, embedded host adapters and
-React-first delivery plans are superseded by the standalone application described above.
+current architecture: its embedded host adapters and React-first delivery plans are
+superseded by the standalone application. For the implemented local `uiExtension`
+contract, see [UI extensions](ui-extensions.md); do not use this proposal as an
+integration specification.
 
 ### Previous implementation and target
 

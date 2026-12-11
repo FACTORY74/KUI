@@ -5,7 +5,7 @@ import { rejectUnknown, validateConfirm, validateField } from "./validation-help
 import { createValueReferenceValidator } from "./validators/value-references.js";
 
 /** Validate the structural page contract and its registered host references. */
-export function validateDefinition(definition, actionNames, resourceNames, resources, resolveValue) {
+export function validateDefinition(definition, actionNames, resourceNames, resources, resolveValue, registry = controlRegistry) {
   const errors  = [];
   const seen = new WeakSet();
   const valueRefs = createValueReferenceValidator(errors);
@@ -22,7 +22,7 @@ export function validateDefinition(definition, actionNames, resourceNames, resou
     }
     seen.add(node);
 
-    const descriptor = Object.prototype.hasOwnProperty.call(controlRegistry, node.type) ? controlRegistry[node.type] : undefined;
+    const descriptor = Object.prototype.hasOwnProperty.call(registry, node.type) ? registry[node.type] : undefined;
     if (!descriptor) {
       errors.push(`${path}.type must be a registered KUI node type.`);
       return;

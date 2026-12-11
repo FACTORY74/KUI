@@ -46,7 +46,7 @@ export function createWorkspaceRenderers({ model, iconBaseUrl, getValue, setValu
   });
   const navigationRenderers = createNavigationRenderers({ invokeAction, navigate, renderNode, registerCleanup });
   const firstPartyRenderers = createFirstPartyRenderers({
-    createIconButton, renderSplitView, invokeAction, confirmAction, showToast, registerCleanup, registerLeaveGuard
+    createIconButton, renderSplitView, invokeAction, confirmAction, showToast, registerCleanup, registerLeaveGuard, resolveValue
   });
 
   const ui = {
@@ -81,6 +81,8 @@ export function createWorkspaceRenderers({ model, iconBaseUrl, getValue, setValu
     renderTag,
     renderWikiContent
   };
+
+  Object.assign(ui, { invokeAction, registerCleanup, resolveValue });
 
   return { ui, splitObservers, resetTableState, clearTableStates };
 }
