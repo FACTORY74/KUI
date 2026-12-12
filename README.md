@@ -112,6 +112,21 @@ restart the example to register it again after KUI restarts.
 Notepad registers a `documentEditor` through the KUI API and provides file callbacks;
 the editor's interface and styling are supplied by KUI and are available to other applications.
 
+### Calculator example
+
+With KUI running, start the Windows Calculator-inspired example:
+
+```text
+py -3 examples\calculator\calculator.py
+```
+
+It provides Standard, Scientific, and Programmer modes. Standard and Scientific modes
+support keyboard input, arithmetic history, memory, parentheses, powers, roots,
+factorials, trigonometry and degree/radian/grad angle units. Programmer mode includes
+hexadecimal, decimal, octal and binary input; 64-, 32-, 16- and 8-bit words; bitwise
+operations, shifts, and a clickable bit display. The example is self-contained and has
+no extra Python packages.
+
 ### Chess example
 
 The Chess example demonstrates an application-owned graphic board, keyboard-accessible
