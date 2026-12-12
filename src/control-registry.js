@@ -439,16 +439,18 @@ function validateTable(node, path, { errors, resourceNames, resources, actionNam
   if (!Array.isArray(node.columns)) errors.push(`${path}.columns must be an array.`);
   for (const [index, column] of (Array.isArray(node.columns) ? node.columns : []).entries()) {
     const columnPath = `${path}.columns[${index}]`;
-    rejectUnknown(column, ["key", "header", "cell", "filterable", "sortable", "label", "hrefKey", "target", "action", "confirm", "valueRefs"], columnPath, errors);
+    rejectUnknown(column, ["key", "header", "cell", "filterable", "sortable", "label", "hrefKey", "target", "action", "confirm", "valueRefs", "appearance", "icon"], columnPath, errors);
     if (typeof column?.key !== "string") errors.push(`${columnPath}.key must be a string.`);
     if (column?.cell === "button") {
       if (typeof column.label !== "string" || !column.label.trim()) errors.push(`${columnPath}.label must be non-empty text.`);
+      if (column.icon !== undefined && (typeof column.icon !== "string" || !/^[a-z0-9-]+$/.test(column.icon))) errors.push(`${columnPath}.icon must name an approved icon.`);
       validateAction(column.action, `${columnPath}.action`, errors, actionNames);
       if (column.confirm !== undefined) validateConfirm(column.confirm, `${columnPath}.confirm`, errors);
     } else if (column?.action !== undefined || column?.confirm !== undefined || column?.valueRefs !== undefined) {
       errors.push(`${columnPath} action properties require a button cell.`);
     }
     if (column?.cell === "link") {
+      if (column.appearance !== undefined && column.appearance !== "text") errors.push(`${columnPath}.appearance must be text.`);
       if (typeof column.hrefKey !== "string" || !column.hrefKey.trim()) errors.push(`${columnPath}.hrefKey must be a non-empty string.`);
       if (column.label !== undefined && (typeof column.label !== "string" || !column.label.trim())) errors.push(`${columnPath}.label must be non-empty text.`);
       if (column.target !== undefined && !["_blank", "_self"].includes(column.target)) errors.push(`${columnPath}.target must be _blank or _self.`);
@@ -460,6 +462,8 @@ function validateTable(node, path, { errors, resourceNames, resources, actionNam
     } else if (column?.hrefKey !== undefined || column?.target !== undefined || (column?.label !== undefined && column?.cell !== "button")) {
       errors.push(`${columnPath} link properties require a link cell.`);
     }
+    if (column?.cell !== "button" && column?.icon !== undefined) errors.push(`${columnPath}.icon requires a button cell.`);
+    if (column?.cell !== "link" && column?.appearance !== undefined) errors.push(`${columnPath}.appearance requires a link cell.`);
     for (const name of ["filterable", "sortable"]) {
       if (column?.[name] !== undefined && typeof column[name] !== "boolean") errors.push(`${columnPath}.${name} must be a boolean.`);
     }

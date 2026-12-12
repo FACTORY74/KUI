@@ -3,7 +3,7 @@ import { renderLoadingState } from "./loading.js";
 let progressId = 0;
 let tableId = 0;
 
-export function createDataRenderers({ element, model, resolveValue, getPageId, registerValue, invokeAction }) {
+export function createDataRenderers({ element, model, resolveValue, getPageId, registerValue, invokeAction, createIconButton }) {
   const tableStates = new Map();
   function renderMetric(node) {
     const metric = element("article", "kui-metric");
@@ -196,14 +196,16 @@ export function createDataRenderers({ element, model, resolveValue, getPageId, r
           const value = row[column.key] ?? "—";
           if (column.cell === "tag") cell.append(renderTag({ label: value, tone: toneForValue(value) }));
           else if (column.cell === "link") {
-            const link = element("a", "kui-button kui-button--subtle kui-table__link", column.label ?? String(value));
+            const link = element("a", column.appearance === "text" ? "kui-table__text-link" : "kui-button kui-button--subtle kui-table__link", column.label ?? String(value));
             link.href = row[column.hrefKey];
             link.target = column.target ?? "_blank";
             if (link.target === "_blank") link.rel = "noopener noreferrer";
             link.setAttribute("aria-label", `${column.label ?? "Open"} ${value}`);
             cell.append(link);
           } else if (column.cell === "button") {
-            const button = element("button", "kui-button kui-button--subtle", column.label);
+            const button = column.icon
+              ? createIconButton({ icon: column.icon, label: column.label })
+              : element("button", "kui-button kui-button--subtle", column.label);
             button.type = "button";
             button.setAttribute("aria-label", `${column.label} ${value}`);
             button.addEventListener("click", () => invokeAction({

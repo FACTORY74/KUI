@@ -10,7 +10,7 @@ export function validateInput(node, path, { errors, actionNames }) {
 
 export function validateTextField(node, path, context) {
   validateInput(node, path, context);
-  if (node.inputType && !["text", "email", "url", "tel", "password"].includes(node.inputType)) context.errors.push(`${path}.inputType is not supported.`);
+  if (node.inputType !== undefined && !["text", "email", "url", "tel", "password"].includes(node.inputType)) context.errors.push(`${path}.inputType is not supported; use numberStepper for numeric input.`);
 }
 
 export function validateOptionsInput(node, path, context) {

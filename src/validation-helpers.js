@@ -55,6 +55,11 @@ export function validateField(field, path, errors, actionNames) {
   rejectUnknown(field, controlManifest.fieldProperties, path, errors);
   if (field.size && !["compact", "standard", "wide"].includes(field.size)) errors.push(`${path}.size must be compact, standard, or wide.`);
   if (field.control && !["numberStepper", "select", "checkbox", "switch", "radioGroup", "searchField", "searchableSelect", "datePicker", "filePicker"].includes(field.control)) errors.push(`${path}.control is not a supported field control.`);
+  for (const name of ["inputType", "type"]) {
+    if (field[name] !== undefined && !["text", "email", "url", "tel", "password"].includes(field[name])) {
+      errors.push(`${path}.${name} is not supported; use numberStepper for numeric input.`);
+    }
+  }
   if (field.onChange) validateAction(field.onChange, `${path}.onChange`, errors, actionNames);
   if (field.onSearch) validateAction(field.onSearch, `${path}.onSearch`, errors, actionNames);
   if (field.onUpload) validateAction(field.onUpload, `${path}.onUpload`, errors, actionNames);

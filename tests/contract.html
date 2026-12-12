@@ -91,6 +91,14 @@
       };
 
       try {
+        for (const node of [
+          { type: "textField", label: "Number", inputType: "number" },
+          { type: "form", fields: [{ name: "amount", label: "Amount", inputType: "number" }] },
+          { type: "fieldRow", fields: [{ name: "amount", label: "Amount", type: "number" }] }
+        ]) {
+          const errors = validateDefinition({ type: "page", id: "numeric-input", children: [node] });
+          check(errors.some((error) => error.includes("numberStepper")), "Native numeric input was accepted.");
+        }
         const dateCases = await (await fetch("./date-contract.json")).json();
         for (const test of dateCases) {
           for (const field of [false, true]) {

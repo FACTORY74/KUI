@@ -112,6 +112,29 @@ restart the example to register it again after KUI restarts.
 Notepad registers a `documentEditor` through the KUI API and provides file callbacks;
 the editor's interface and styling are supplied by KUI and are available to other applications.
 
+### Paint example
+
+With KUI running, start the local image editor:
+
+```text
+py -3 examples\paint\paint.py
+py -3 examples\paint\paint.py --directory "C:\path\to\images"
+```
+
+Paint uses the same folder-oriented file panel as Notepad, filtering it to PNG, JPEG,
+WebP and BMP images. Open an image from the panel or choose another folder. The canvas
+provides pencil, eraser, fill, colour picker, line, rectangle and ellipse tools;
+stroke size and foreground/canvas colours; undo/redo; clear; horizontal and vertical
+flip; resize; save back to the opened image; and PNG export.
+Text can be placed on the canvas, and layers can be added, selected, reordered, hidden and deleted.
+Hold Shift while drawing a rectangle or ellipse to constrain it to a square or circle.
+Use the selection tool to drag a rectangular region, move it on the active layer, cut
+and paste it within Paint, or export the selected region as PNG. Layers are flattened
+when saving or exporting an image and are not restored when the image is reopened.
+Browser canvas encoding means BMP source files save as PNG data; use Export PNG when you want an unambiguous
+filename and format. Images are limited to 5 MiB and 4096 pixels in either dimension.
+This local service uses port 4178.
+
 ### Calculator example
 
 With KUI running, start the Windows Calculator-inspired example:
@@ -259,6 +282,8 @@ button and uses the label for both the accessible name and tooltip.
 Use `controlRow` when controls should share a line and wrap cleanly on small screens.
 The standard `numberStepper` is an integer-only `minus | value | plus` control with
 square end buttons, bounds, step size and an optional named action.
+Use it for numeric input in pages, forms and field rows. Native numeric input types
+are rejected by the application contract; styling and controls belong in KUI.
 
 Dashboard definitions can use `pieChart` and `barChart` nodes with labelled numeric
 data, and `progress` nodes with a value and optional maximum. Pie charts use responsive

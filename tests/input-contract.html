@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8"><title>Input contract</title></head>
+  <body>
+    <div id="result">RUNNING</div>
+    <script type="module">
+      import { validateDefinition } from "../src/kui.js";
+
+      const invalid = [
+        { type: "textField", label: "Number", inputType: "number" },
+        { type: "form", fields: [{ name: "amount", label: "Amount", inputType: "number" }] },
+        { type: "fieldRow", fields: [{ name: "amount", label: "Amount", type: "number" }] }
+      ];
+      const page = (node) => ({ type: "page", id: "home", children: [node] });
+      const rejected = invalid.every((node) => validateDefinition(page(node)).some((error) => error.includes("numberStepper")));
+      const stepper = { type: "form", submitAction: "save", fields: [{ name: "amount", label: "Amount", control: "numberStepper", value: 5 }] };
+      document.querySelector("#result").textContent = rejected && !validateDefinition(page(stepper)).length ? "PASS" : "FAIL";
+    </script>
+  </body>
+</html>

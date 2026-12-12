@@ -151,6 +151,11 @@
   text-decoration: none;
 }
 
+.kui-table__text-link {
+  color: var(--kui-info);
+  text-decoration: none;
+}
+
 .kui-table {
   width: 100%;
   border-collapse: collapse;

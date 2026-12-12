@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "name": "KUI Paint",
+  "actions": ["image.browse", "folder.browse", "image.open", "image.save"],
+  "uiExtension": {
+    "module": "/examples/paint/paint-ui.js",
+    "controls": {
+      "imageEditor": { "properties": ["label", "onBrowse", "onBrowseFolders", "onOpen", "onSave"] }
+    }
+  },
+  "model": {},
+  "pages": [{
+    "type": "page",
+    "id": "editor",
+    "chrome": "minimal",
+    "title": "",
+    "subtitle": "",
+    "children": [{
+      "type": "imageEditor",
+      "id": "editor",
+      "label": "Image editor",
+      "onBrowse": "image.browse",
+      "onBrowseFolders": "folder.browse",
+      "onOpen": "image.open",
+      "onSave": "image.save"
+    }]
+  }]
+}

@@ -222,6 +222,12 @@ def validate_app(app, app_id=None):
                 if control_id in control_ids:
                     raise ValueError(f"Duplicate control id: {control_id}")
                 control_ids.add(control_id)
+            if id(control) in field_ids or control.get("type") == "textField":
+                allowed_input_types = {"text", "email", "url", "tel", "password"}
+                keys = ("inputType", "type") if id(control) in field_ids else ("inputType",)
+                for key in keys:
+                    if key in control and (not isinstance(control[key], str) or control[key] not in allowed_input_types):
+                        raise ValueError(f"{key} is not supported; use numberStepper for numeric input.")
             if control.get("type") == "datePicker" or control.get("control") == "datePicker":
                 validate_date_properties(control)
             for action in control_actions(control):
@@ -256,10 +262,14 @@ def validate_app(app, app_id=None):
                     if cell == "button":
                         if not isinstance(column.get("label"), str) or not column["label"].strip():
                             raise ValueError("Table button label must be non-empty text.")
+                        if "icon" in column and (not isinstance(column["icon"], str) or not re.fullmatch(r"[a-z0-9-]+", column["icon"])):
+                            raise ValueError("Table button icon must be a valid icon name.")
                         validate_value_refs(column, value_targets)
                     elif any(key in column for key in ("action", "confirm", "valueRefs")):
                         raise ValueError("Table action properties require a button cell.")
                     if cell == "link":
+                        if "appearance" in column and column["appearance"] != "text":
+                            raise ValueError("Table link appearance must be text.")
                         href_key = column.get("hrefKey")
                         if not isinstance(href_key, str) or not href_key.strip():
                             raise ValueError("Table link hrefKey must be a non-empty string.")
@@ -273,6 +283,10 @@ def validate_app(app, app_id=None):
                             raise ValueError("Table link hrefKey must identify an absolute HTTP or HTTPS URL without credentials in every row.")
                     elif "hrefKey" in column or "target" in column or ("label" in column and cell != "button"):
                         raise ValueError("Table link properties require a link cell.")
+                    if cell != "button" and "icon" in column:
+                        raise ValueError("Table icon requires a button cell.")
+                    if cell != "link" and "appearance" in column:
+                        raise ValueError("Table appearance requires a link cell.")
             validate_value_refs(control, value_targets)
             if control.get("type") in {"menuButton", "signaturePanel"}:
                 key = "items" if control["type"] == "menuButton" else "actions"

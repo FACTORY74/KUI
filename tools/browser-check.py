@@ -62,7 +62,7 @@ def main():
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
-        for test in ("smoke", "controls", "contract"):
+        for test in ("paint", "smoke", "controls", "contract"):
             url = f"http://127.0.0.1:{server.server_port}/tests/{test}.html"
             for width in (1100, 540):
                 result = run_page(browser, url, width)

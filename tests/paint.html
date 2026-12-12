@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><link rel="stylesheet" href="/src/kui.css"><link rel="stylesheet" href="/examples/paint/paint-ui.css"></head>
+<body><div id="test-result">RUNNING</div><script type="module">
+import { controls } from "/examples/paint/paint-ui.js";
+
+try {
+  const node = { id: "editor", label: "Paint", onBrowse: "browse", onBrowseFolders: "folders", onOpen: "open", onSave: "save" };
+  const editor = controls.imageEditor.render(node, {
+    invokeAction: async () => ({ folder: "test", entries: [] }),
+    registerCleanup: () => {},
+  });
+  document.body.append(editor);
+  const find = (label) => editor.querySelector(`[aria-label="${label}"]`);
+  const assert = (condition, message) => { if (!condition) throw new Error(message); };
+  const canvas = find("Drawing canvas");
+  const pixel = () => [...canvas.getContext("2d").getImageData(20, 20, 1, 1).data];
+  assert(pixel()[0] === 255, "initial background");
+  find("Add layer").click();
+  assert(find("Show Layer 1"), "new layer");
+  find("Text to draw").value = "M";
+  find("Text").click();
+  canvas.dispatchEvent(new PointerEvent("pointerdown", { button: 0, clientX: canvas.getBoundingClientRect().left + 20, clientY: canvas.getBoundingClientRect().top + 20, bubbles: true }));
+  assert(find("Undo").disabled === false, "text creates undo history");
+  find("Show Layer 1").click();
+  assert(find("Show Layer 1").checked === false, "layer visibility toggle");
+  find("Delete active layer").click();
+  assert(!find("Show Layer 1"), "delete layer");
+  find("Add layer").click();
+  canvas.setPointerCapture = () => {};
+  canvas.hasPointerCapture = () => false;
+  const pointer = (type, x, y, shiftKey = false) => {
+    const box = canvas.getBoundingClientRect();
+    canvas.dispatchEvent(new PointerEvent(type, { button: 0, pointerId: 1, clientX: box.left + x * box.width / canvas.width,
+      clientY: box.top + y * box.height / canvas.height, shiftKey, bubbles: true }));
+  };
+  find("Pencil").click();
+  pointer("pointerdown", 80, 80);
+  pointer("pointermove", 100, 80);
+  pointer("pointerup", 100, 80);
+  const sample = (x, y) => [...canvas.getContext("2d").getImageData(x, y, 1, 1).data];
+  assert(sample(90, 80)[0] < 200, "draw on layer");
+  find("Select region").click();
+  pointer("pointerdown", 75, 75);
+  pointer("pointermove", 105, 85);
+  pointer("pointerup", 105, 85);
+  pointer("pointerdown", 90, 80);
+  pointer("pointermove", 140, 130);
+  pointer("pointerup", 140, 130);
+  assert(sample(90, 80)[0] === 255 && sample(140, 130)[0] < 200, "move selection");
+  find("Cut selection").click();
+  assert(sample(140, 130)[0] === 255, "cut selection");
+  find("Paste selection").click();
+  assert(sample(15, 5)[0] < 200, "paste selection");
+  let exported;
+  const oldBlob = HTMLCanvasElement.prototype.toBlob;
+  const oldClick = HTMLAnchorElement.prototype.click;
+  HTMLCanvasElement.prototype.toBlob = function (callback) {
+    exported = { width: this.width, height: this.height, pixel: [...this.getContext("2d").getImageData(15, 5, 1, 1).data] };
+    callback(new Blob(["image"], { type: "image/png" }));
+  };
+  HTMLAnchorElement.prototype.click = () => {};
+  find("Export PNG").click();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  HTMLCanvasElement.prototype.toBlob = oldBlob;
+  HTMLAnchorElement.prototype.click = oldClick;
+  assert(exported.width < canvas.width && exported.height < canvas.height && exported.pixel[0] < 200, "export selected region");
+  find("Rectangle").click();
+  pointer("pointerdown", 300, 300);
+  pointer("pointermove", 360, 320, true);
+  assert(sample(330, 360)[0] < 200, "shift rectangle preview is square");
+  pointer("pointerup", 360, 320, true);
+  assert(sample(330, 360)[0] < 200 && sample(330, 320)[0] === 255, "shift rectangle is square");
+  find("Ellipse").click();
+  pointer("pointerdown", 500, 300);
+  pointer("pointermove", 560, 320, true);
+  pointer("pointerup", 560, 320, true);
+  assert(sample(530, 360)[0] < 200 && sample(530, 320)[0] === 255, "shift ellipse is circular");
+  find("Rectangle").click();
+  pointer("pointerdown", 700, 400);
+  pointer("pointermove", 650, 380, true);
+  pointer("pointerup", 650, 380, true);
+  assert(sample(675, 350)[0] < 200, "reverse drag remains square");
+  document.querySelector("#test-result").textContent = "PASS";
+} catch (error) {
+  document.querySelector("#test-result").textContent = `FAIL: ${error.message}`;
+}
+</script></body></html>

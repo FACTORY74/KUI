@@ -39,7 +39,7 @@ export function createWorkspaceRenderers({ model, iconBaseUrl, getValue, setValu
     element, inputRenderers, invokeAction, notifyValueChange, renderNumberStepper, resolveValue
   });
   const { renderMetric, renderProgress, renderNotice, renderTag, renderTable, resetTableState, clearTableStates } = createDataRenderers({
-    element, model, resolveValue, getPageId, registerValue, invokeAction
+    element, model, resolveValue, getPageId, registerValue, invokeAction, createIconButton
   });
   const { renderContainer, renderPanel, renderSignaturePanel, renderCommandBar, renderControlRow, renderFieldRow } = createLayoutRenderers({
     element, iconBaseUrl, iconUrl, renderButton, renderField, renderIconButton, renderNode

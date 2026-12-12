@@ -1,0 +1,382 @@
+body:has(.kui-paint-extension:not([hidden])) {
+  display: grid;
+  height: 100dvh;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  overflow: hidden;
+}
+
+body:has(.kui-paint-extension:not([hidden])) #kui-root,
+body:has(.kui-paint-extension:not([hidden])) .kui-shell,
+body:has(.kui-paint-extension:not([hidden])) .kui-page,
+body:has(.kui-paint-extension:not([hidden])) .kui-page__content {
+  min-height: 0;
+  height: 100%;
+}
+
+.kui-paint-extension {
+  height: 100%;
+  min-height: 0;
+}
+
+.kui-paint-extension .kui-shell {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.kui-paint-extension .kui-page {
+  padding: 0;
+  overflow: hidden;
+}
+
+.kui-paint-extension .kui-page__content {
+  display: block;
+  max-width: none;
+  margin: 0;
+}
+
+.kui-paint {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  grid-template-rows: auto minmax(0, 1fr);
+  background: var(--kui-surface);
+}
+
+.kui-paint__toolbar,
+.kui-paint__toolbar-group,
+.kui-paint__options,
+.kui-paint__folder-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--kui-space-2);
+}
+
+.kui-paint__toolbar {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  flex-wrap: wrap;
+  padding: var(--kui-space-2) var(--kui-layout-spacing);
+  border-bottom: 1px solid var(--kui-border);
+  background: var(--kui-surface-raised);
+}
+
+.kui-paint__toolbar-group + .kui-paint__toolbar-group {
+  padding-left: var(--kui-space-2);
+  border-left: 1px solid var(--kui-border);
+}
+
+.kui-paint__save {
+  border-color: var(--kui-accent) !important;
+  background: color-mix(in srgb, var(--kui-accent) 11%, var(--kui-surface-raised)) !important;
+}
+
+.kui-paint__document {
+  min-width: 0;
+  max-width: 200px;
+  overflow: hidden;
+  color: var(--kui-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kui-paint__dimensions label {
+  display: flex;
+  align-items: center;
+  gap: var(--kui-space-1);
+  color: var(--kui-text-muted);
+  font-size: 10px;
+  text-transform: uppercase;
+}
+
+.kui-paint__dimensions .kui-number-stepper {
+  --kui-number-width: 46px;
+}
+
+.kui-paint__workspace {
+  min-width: 0;
+  min-height: 0;
+}
+
+.kui-paint__workspace > .kui-split-view__pane {
+  overflow: hidden;
+}
+
+.kui-paint__main {
+  display: grid;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  grid-template-columns: calc(3 * var(--kui-control-height) + 2 * var(--kui-space-2) + 2 * var(--kui-space-3)) minmax(0, 1fr);
+}
+
+.kui-paint__explorer,
+.kui-paint__tools {
+  min-width: 0;
+  min-height: 0;
+}
+
+.kui-paint__explorer {
+  border-right: 1px solid var(--kui-border);
+}
+
+.kui-paint__folder {
+  overflow: hidden;
+  color: var(--kui-text-dim);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kui-paint__folder-list {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  gap: 1px;
+  list-style: none;
+}
+
+.kui-paint__folder-button {
+  width: 100%;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kui-paint__explorer .kui-file-tree__button[aria-selected="true"] {
+  border-left-color: var(--kui-accent);
+  background: color-mix(in srgb, var(--kui-accent) 9%, transparent);
+  color: var(--kui-accent);
+}
+
+.kui-paint__tools {
+  display: grid;
+  align-content: start;
+  gap: var(--kui-space-3);
+  padding: var(--kui-space-3);
+  overflow: auto;
+  background: var(--kui-surface-raised);
+}
+
+.kui-paint__tool-grid {
+  display: grid;
+  grid-template-columns: repeat(3, var(--kui-control-height));
+  gap: var(--kui-space-2);
+}
+
+.kui-paint__tool[aria-pressed="true"] {
+  border-color: var(--kui-accent);
+  background: color-mix(in srgb, var(--kui-accent) 12%, var(--kui-surface));
+  color: var(--kui-accent);
+}
+
+.kui-paint__options {
+  min-width: 0;
+  align-items: stretch;
+  flex-direction: column;
+  padding-top: var(--kui-space-3);
+  border-top: 1px solid var(--kui-border);
+}
+
+.kui-paint__options label {
+  display: grid;
+  min-width: 0;
+  gap: var(--kui-space-1);
+  color: var(--kui-text-muted);
+  font-size: 10px;
+  text-transform: uppercase;
+}
+
+.kui-paint__options .kui-number-stepper {
+  --kui-number-width: 36px;
+}
+
+.kui-paint__options input[type="color"] {
+  width: 100%;
+  min-width: 0;
+  height: var(--kui-control-height);
+  padding: 2px;
+  border: 1px solid var(--kui-border-strong);
+  background: var(--kui-surface);
+  cursor: pointer;
+}
+
+.kui-paint__options .kui-input {
+  width: 100%;
+  min-width: 0;
+}
+
+.kui-paint__layers {
+  min-width: 0;
+  padding-top: var(--kui-space-3);
+  border-top: 1px solid var(--kui-border);
+}
+
+.kui-paint__layers h2 {
+  margin: 0 0 var(--kui-space-2);
+  color: var(--kui-text-muted);
+  font-size: 10px;
+  text-transform: uppercase;
+}
+
+.kui-paint__layer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kui-space-2);
+}
+
+.kui-paint__layers-list {
+  display: grid;
+  gap: var(--kui-space-1);
+  margin-top: var(--kui-space-2);
+}
+
+.kui-paint__layer {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--kui-space-1);
+}
+
+.kui-paint__layer button {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kui-paint__layer button[aria-pressed="true"] {
+  border-color: var(--kui-accent);
+  color: var(--kui-accent);
+}
+
+.kui-paint__canvas-pane {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr) auto;
+  background-color: var(--kui-surface);
+  background-image: linear-gradient(45deg, color-mix(in srgb, var(--kui-border) 30%, transparent) 25%, transparent 25%), linear-gradient(-45deg, color-mix(in srgb, var(--kui-border) 30%, transparent) 25%, transparent 25%);
+  background-position: 0 0, 8px 8px;
+  background-size: 16px 16px;
+}
+
+.kui-paint__viewport {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--kui-layout-spacing);
+  overflow: auto;
+  place-items: center;
+}
+
+.kui-paint__canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  border: 1px solid var(--kui-border-strong);
+  background: var(--kui-white);
+  box-shadow: 0 5px 22px var(--kui-backdrop);
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.kui-paint__canvas:focus-visible {
+  outline: 2px solid var(--kui-warning);
+  outline-offset: 3px;
+}
+
+.kui-paint__status {
+  padding: var(--kui-space-2) var(--kui-layout-spacing);
+  border-top: 1px solid var(--kui-border);
+  background: var(--kui-surface-raised);
+  color: var(--kui-text-muted);
+  font-size: 10px;
+}
+
+.kui-paint__folder-dialog {
+  width: min(520px, calc(100vw - 32px));
+  max-height: min(640px, calc(100dvh - 32px));
+  padding: var(--kui-layout-spacing);
+  border: 1px solid var(--kui-border-strong);
+  background: var(--kui-surface-raised);
+  color: var(--kui-text);
+}
+
+.kui-paint__folder-dialog .kui-button {
+  min-height: var(--kui-control-height);
+}
+
+.kui-paint__folder-dialog::backdrop {
+  background: var(--kui-backdrop);
+}
+
+.kui-paint__folder-dialog h2 {
+  margin-top: 0;
+  font-size: 14px;
+}
+
+.kui-paint__folder-path {
+  margin-bottom: var(--kui-space-2);
+  overflow-wrap: anywhere;
+  color: var(--kui-text-muted);
+}
+
+.kui-paint__folder-list {
+  max-height: 360px;
+  overflow: auto;
+}
+
+.kui-paint__folder-actions {
+  justify-content: end;
+  margin-top: var(--kui-space-3);
+}
+
+@media (max-width: 760px) {
+  body:has(.kui-paint-extension:not([hidden])) {
+    display: block;
+    height: auto;
+    overflow: auto;
+  }
+
+  body:has(.kui-paint-extension:not([hidden])) #kui-root,
+  body:has(.kui-paint-extension:not([hidden])) .kui-shell,
+  body:has(.kui-paint-extension:not([hidden])) .kui-page,
+  body:has(.kui-paint-extension:not([hidden])) .kui-page__content,
+  .kui-paint {
+    height: auto;
+  }
+
+  .kui-paint__main {
+    height: auto;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .kui-paint__explorer,
+  .kui-paint__tools {
+    border-right: 0;
+    border-bottom: 1px solid var(--kui-border);
+  }
+
+  .kui-paint__explorer {
+    max-height: 240px;
+  }
+
+  .kui-paint__tools {
+    grid-template-columns: minmax(0, 1fr) minmax(170px, 1fr);
+  }
+
+  .kui-paint__options {
+    padding-top: 0;
+    padding-left: var(--kui-space-3);
+    border-top: 0;
+    border-left: 1px solid var(--kui-border);
+  }
+
+  .kui-paint__canvas-pane {
+    min-height: 500px;
+  }
+}

@@ -10,6 +10,13 @@ For example:
 The name selects the icon; `label` describes the action for the tooltip and assistive
 technology. KUI resolves the underlying asset. Names are case-sensitive.
 
+The following drawing icons were added from SVG Repo: [color-picker](https://www.svgrepo.com/svg/430867/color-picker)
+by Richard9394, [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0); and
+[line-tool](https://www.svgrepo.com/svg/510048/line-tool),
+[eraser](https://www.svgrepo.com/svg/496171/eraser),
+[paint-brush](https://www.svgrepo.com/svg/63347/paint-brush), and
+[paint-bucket-fill](https://www.svgrepo.com/svg/364720/paint-bucket-fill), each CC0.
+
 | Name | Description |
 | --- | --- |
 | `address-card` | Contact card with a person and details. |
@@ -85,6 +92,7 @@ technology. KUI resolves the underlying asset. Names are case-sensitive.
 | `code-compare` | Branches or code paths for comparison. |
 | `code-fork` | Forked code or branch symbol. |
 | `code` | Angle brackets for code. |
+| `color-picker` | Eyedropper for sampling a colour. |
 | `coins-alt` | Coins, alternate design. |
 | `compass-drafting` | Drafting compass. |
 | `corner-down-right` | Arrow bending down and right. |
@@ -92,6 +100,7 @@ technology. KUI resolves the underlying asset. Names are case-sensitive.
 | `crown` | Crown. |
 | `cursor` | Pointer cursor. |
 | `database` | Stacked database cylinder. |
+| `eraser` | Eraser for removing marks. |
 | `diagram-project` | Connected project diagram. |
 | `diagram-subtask` | Diagram of connected subtasks. |
 | `diagram-venn` | Overlapping circles in a Venn diagram. |
@@ -138,6 +147,7 @@ technology. KUI resolves the underlying asset. Names are case-sensitive.
 | `layers` | Stacked layers. |
 | `left-indent` | Text indentation pointing left. |
 | `list` | Bulleted list. |
+| `line-tool` | Line with endpoint handles. |
 | `list-ol` | Numbered list. |
 | `list-ul` | Bulleted list, alternate design. |
 | `lock` | Closed padlock. |
@@ -155,6 +165,8 @@ technology. KUI resolves the underlying asset. Names are case-sensitive.
 | `network-wired` | Wired network of connected devices. |
 | `pause` | Two vertical bars for pausing. |
 | `pen-square` | Pen and square, for editing. |
+| `paint-brush` | Paintbrush for drawing. |
+| `paint-bucket-fill` | Paint bucket for filling an area. |
 | `pencil` | Pencil, for writing or editing. |
 | `play` | Play triangle. |
 | `plus` | Plus sign. |
