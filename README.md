@@ -26,6 +26,19 @@ Open <http://127.0.0.1:4173>. Python 3 is required; no packages or build step ar
 showcase pages and provides its own callback server. A specific page can be opened with
 `?app=showcase&page=controls`.
 
+On Windows, `.\run.cmd` starts KUI and Notepad together. With KUI running,
+start each additional example in its own terminal from the repository root.
+Keep the terminals open and switch apps using the application picker.
+
+| Example | PowerShell command |
+| --- | --- |
+| Showcase | `python examples\showcase.py` |
+| Notepad | `python examples\notepad\notepad.py` |
+| Paint | `python examples\paint\paint.py` |
+| Calculator | `python examples\calculator\calculator.py` |
+| Chess | `python -m examples.chess.chess` |
+| Speech | `python examples\speech\speech.py` |
+
 The application picker includes KUI's own dashboard, showing registered applications,
 their health and callback addresses, REST endpoints, and traffic. Its listener form
 saves a loopback IPv4 address and port for the next restart in `~/.kui/settings.json`.
@@ -150,19 +163,41 @@ hexadecimal, decimal, octal and binary input; 64-, 32-, 16- and 8-bit words; bit
 operations, shifts, and a clickable bit display. The example is self-contained and has
 no extra Python packages.
 
+### Speech example
+
+Start Ollama on this PC and run `ollama pull lfm3-audio` once. With KUI running,
+run `python examples\speech\speech.py` and open [Speech](http://127.0.0.1:4173/?app=speech)
+in Edge or Chrome. The example uses port 4179 for KUI health checks. The browser
+sends recordings and submitted text directly to Ollama at `127.0.0.1:11434`.
+
+* Choose **Listen** to record first and transcribe on stop. Choose **ListenLive**
+  for a draft that updates as you speak, roughly every 1.5 seconds when Ollama
+  keeps up. **Stop live** makes a final pass over the recording. Both modes stop
+  after 60 seconds. **Open WAV** transcribes an existing file.
+* Edit the transcript and select **Use for speech** to replace the text in the
+  second box. You can also type there directly. Choose a voice and **Submit & play**.
+* **Load model** keeps the model in memory without an idle timeout. Transcription
+  and synthesis also load it automatically. Use **Unload model** to release it
+  before leaving. Closing the tab leaves the model loaded in Ollama.
+
 ### Chess example
 
 The Chess example demonstrates an application-owned graphic board, keyboard-accessible
-click-to-move, drag/drop, SVG piece assets, local clocks and game setup. Install its
-example-only dependency and start it after KUI:
+click-to-move, drag/drop, SVG piece assets, local clocks and game setup. It uses
+the `chess` package for legal moves and game outcomes.
+
+The requirements select `chess` 2.0.0 on Python 3.11+ and 1.11.2 on Python 3.8–3.10.
+If your environment already has the old `python-chess` package, use a fresh virtual
+environment for 2.0.0. The old package requires `chess` below 2.0.
+
+With the environment active, install the dependency and start Chess after KUI:
 
 ```text
-py -3 -m pip install -r examples\chess\requirements.txt
-py -3 -m examples.chess.chess
+python -m pip install -r examples\chess\requirements.txt
+python -m examples.chess.chess
 ```
 
-It uses `python-chess` for standard legal moves and game outcomes. See
-[the Chess architecture](examples/chess/architecture.md) for the control and host boundaries.
+See [the Chess architecture](examples/chess/architecture.md) for the control and host boundaries.
 
 `kui_server.py` starts the KUI application; `kui_service/` separates the HTTP API,
 contract checks, in-memory application state and callback transport. `src/application.js` manages

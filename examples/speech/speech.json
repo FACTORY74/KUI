@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "name": "KUI Speech",
+  "actions": [],
+  "model": {},
+  "uiExtension": {
+    "module": "/examples/speech/speech-ui.js",
+    "controls": {
+      "speechEditor": { "properties": ["label"] }
+    }
+  },
+  "pages": [{
+    "type": "page",
+    "id": "speech",
+    "chrome": "minimal",
+    "title": "",
+    "subtitle": "",
+    "children": [{
+      "type": "speechEditor",
+      "id": "editor",
+      "label": "Speech"
+    }]
+  }]
+}

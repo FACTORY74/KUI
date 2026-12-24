@@ -1,7 +1,7 @@
 """A local chess application demonstrating KUI graphics and drag/drop events.
 
 Install its optional example dependency with:
-    py -3 -m pip install -r examples/chess/requirements.txt
+    python -m pip install -r examples/chess/requirements.txt
 """
 
 import argparse
@@ -23,7 +23,7 @@ try:
     import chess
 except ModuleNotFoundError as exc:
     raise SystemExit(
-        "python-chess is not installed for this interpreter. Install it with "
+        "The chess package is not installed for this interpreter. Install it with "
         f'"{sys.executable}" -m pip install -r examples\\chess\\requirements.txt.'
     ) from exc
 

@@ -20,8 +20,8 @@ promotion to queen, the move stack, authoritative clock accounting, game reset, 
 the application callback. The clock setup includes a `Play as White` switch; the
 opponent plays the other colour. `python-chess` supplies legal moves for the built-in
 lightweight opponent, which prioritises mate, captures, promotion and check. It is not
-a full analysis engine. `python-chess` is listed in this example's requirements; the
-KUI server remains dependency-free.
+a full analysis engine. The example installs `python-chess` under its current package
+name, `chess`. The KUI server remains dependency-free.
 
 The game service also publishes legal destinations for the active human side. The
 extension uses that view data to enable only legal source pieces and destinations;

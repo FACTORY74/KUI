@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Speech controls</title></head>
+<body><div id="test-result">RUNNING</div><script type="module">
+import { controls } from "/examples/speech/speech-ui.js";
+import { sampleRate, transcribe } from "/examples/speech/audio.js";
+
+const assert = (ok, message) => { if (!ok) throw new Error(message); };
+const requests = [];
+let cleanup;
+
+try {
+  // Exercise the controls without accessing a microphone or changing real Ollama models.
+  window.fetch = async (url, options) => {
+    const path = new URL(url).pathname;
+    if (path === "/api/ps") return Response.json({ models: [] });
+    if (path === "/v1/audio/transcriptions") {
+      const wav = options.body.get("file");
+      const pcm = new DataView(await wav.arrayBuffer());
+      assert(wav.type === "audio/wav" && pcm.getUint32(0) === 0x52494646, "WAV header");
+      assert(pcm.getUint32(24, true) === 16000 && pcm.getUint16(22, true) === 1, "16 kHz mono");
+      assert(pcm.getUint32(40, true) === 32000 && pcm.getInt16(44, true) === 32767, "Microphone PCM");
+      return Response.json({ text: "Test recording" });
+    }
+    const body = JSON.parse(options.body);
+    requests.push({ path, ...body });
+    if (path === "/api/generate") return Response.json({ done: true });
+    return Response.json({ error: { message: "Voice unavailable" } }, { status: 400 });
+  };
+  const editor = controls.speechEditor.render({ label: "Speech" }, {
+    registerCleanup: callback => { cleanup = callback; }
+  });
+  document.body.append(editor);
+  const button = name => editor.querySelector("button[name=" + name + "]");
+  const [transcript, input] = editor.querySelectorAll("textarea");
+  if (button("load").disabled) {
+    await new Promise(resolve => {
+      const observer = new MutationObserver(() => {
+        if (button("load").disabled) return;
+        observer.disconnect();
+        resolve();
+      });
+      observer.observe(button("load"), { attributeFilter: ["disabled"] });
+    });
+  }
+  assert(button("submit").disabled, "Empty text must disable playback");
+  await button("load").onclick();
+  assert(requests[0]?.keep_alive === -1, "Load should disable idle expiry");
+  transcript.value = "Read this";
+  transcript.dispatchEvent(new Event("input"));
+  button("copy").click();
+  assert(input.value === transcript.value && !button("submit").disabled, "Transcript transfer");
+  await button("submit").onclick();
+  assert(requests[1]?.keep_alive === -1, "Speech should keep the model loaded");
+  const speech = requests[2];
+  assert(speech?.path === "/v1/audio/speech" && speech.input === input.value &&
+         speech.model === "lfm3-audio" && speech.voice === "female-british-english", "Speech request");
+  assert(editor.textContent.includes("Voice unavailable") && !button("unload").disabled, "Recover after failure");
+  await button("unload").onclick();
+  assert(requests[3]?.keep_alive === 0, "Unload should release the model");
+  const microphone = new AudioBuffer({ length: sampleRate, sampleRate });
+  microphone.getChannelData(0)[0] = 1;
+  assert(await transcribe(microphone) === "Test recording", "Transcribe microphone samples directly");
+  document.querySelector("#test-result").textContent = "PASS";
+} catch (error) {
+  document.querySelector("#test-result").textContent = "FAIL: " + error.message;
+} finally {
+  cleanup?.();
+}
+</script></body>
+</html>
