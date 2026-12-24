@@ -43,13 +43,14 @@
               {
                 "type": "panel",
                 "id": "setup-panel",
-                "title": "Clock setup",
+                "title": "Game setup",
                 "children": [{
                   "type": "form",
                   "id": "setup",
                   "submitAction": "chess.new",
                   "submitLabel": "Start new game",
                   "fields": [
+                    { "id": "strength", "name": "strength", "label": "Computer Elo (approx.)", "control": "numberStepper", "value": "$chess.strength", "min": 500, "max": 1500, "step": 50, "required": true },
                     { "id": "minutes", "name": "minutes", "label": "Minutes per side", "control": "numberStepper", "value": 5, "min": 1, "max": 60, "step": 1, "required": true },
                     { "id": "play-as-white", "name": "playAsWhite", "label": "Play as White", "control": "switch", "value": true }
                   ]

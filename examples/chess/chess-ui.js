@@ -35,7 +35,7 @@ function validateChessClock(node, path, { errors }) {
   if (typeof node.label !== "string" || !node.label.trim()) errors.push(`${path}.label must be text.`);
 }
 
-function playerStrip(colour, humanSide, moves, assets) {
+function playerStrip(colour, humanSide, moves, assets, opponentLabel) {
   const strip  = element("div", "kui-chess-player kui-chess-player--" + colour);
   const avatar = element("img", "kui-chess-player__avatar");
   const name   = element("div", "kui-chess-player__name", colour === humanSide ? "You" : "Computer");
@@ -43,7 +43,8 @@ function playerStrip(colour, humanSide, moves, assets) {
   const index  = moves.length - (moves.length % 2 === side ? 2 : 1);
   avatar.src = pieceAssetUrl(assets, colour[0] + "n");
   avatar.alt = "";
-  name.append(element("span", "kui-chess-player__side", colour));
+  const detail = colour !== humanSide && opponentLabel ? `${colour} · ${opponentLabel}` : colour;
+  name.append(element("span", "kui-chess-player__side", detail));
   strip.append(avatar, name);
   if (index >= 0) {
     const number = Math.floor(index / 2) + 1;
@@ -53,7 +54,76 @@ function playerStrip(colour, humanSide, moves, assets) {
   return strip;
 }
 
-function renderChessBoard(node, { invokeAction, resolveValue }) {
+function renderMoveLog(moves, humanSide, opponentLabel, registerCleanup) {
+  const log      = element("section", "kui-chess-log");
+  const header   = element("header", "kui-chess-log__header");
+  const copy     = element("button", "kui-button", "Copy moves");
+  const scroll   = element("div", "kui-chess-log__scroll");
+  const table    = element("table");
+  const headings = table.createTHead().insertRow();
+  const body     = table.createTBody();
+  const lines    = [];
+  log.setAttribute("aria-label", "Move log");
+  copy.type = "button";
+  copy.disabled = !moves.length;
+  header.append(element("h2", "", "Move log"), copy);
+  scroll.tabIndex = 0;
+  table.setAttribute("aria-label", "Moves in standard algebraic notation");
+  for (const label of ["#", "White", "Black"]) {
+    const heading = element("th", "", label);
+    heading.scope = "col";
+    if (label !== "#") {
+      const human = label.toLowerCase() === humanSide;
+      heading.append(element("span", "", human ? "You" : "Computer"));
+    }
+    headings.append(heading);
+  }
+  for (let i = 0; i < moves.length; i += 2) {
+    const row    = body.insertRow();
+    const number = String(i / 2 + 1) + ".";
+    const index  = element("th", "", number);
+    index.scope = "row";
+    row.append(index);
+    for (const ply of [i, i + 1]) {
+      const cell = row.insertCell();
+      cell.textContent = moves[ply] ?? "";
+      if (ply === moves.length - 1) cell.setAttribute("aria-current", "true");
+    }
+    lines.push([number, ...moves.slice(i, i + 2)].join(" "));
+  }
+  if (!moves.length) {
+    const empty = body.insertRow().insertCell();
+    empty.colSpan = 3;
+    empty.textContent = "No moves yet";
+  }
+  scroll.append(table);
+  log.append(header, scroll);
+
+  const frame = requestAnimationFrame(() => { scroll.scrollTop = scroll.scrollHeight; });
+  let timer;
+  copy.addEventListener("click", async () => {
+    const computer = opponentLabel ? "Computer (" + opponentLabel + ")" : "Computer";
+    const white    = humanSide === "white" ? "You" : computer;
+    const black    = humanSide === "black" ? "You" : computer;
+    try {
+      await navigator.clipboard.writeText(`White: ${white}\nBlack: ${black}\n\n${lines.join("\n")}`);
+      copy.textContent = "Copied";
+    } catch {
+      const selection = window.getSelection();
+      selection.selectAllChildren(table);
+      copy.textContent = "Press Ctrl+C";
+    }
+    clearTimeout(timer);
+    timer = setTimeout(() => { copy.textContent = "Copy moves"; }, 2500);
+  });
+  registerCleanup(() => {
+    cancelAnimationFrame(frame);
+    clearTimeout(timer);
+  });
+  return log;
+}
+
+function renderChessBoard(node, { invokeAction, resolveValue, registerCleanup }) {
     const position = resolveValue(node.position);
     const humanSide = resolveValue(node.humanSide);
     const turn = resolveValue(node.turn);
@@ -75,9 +145,23 @@ function renderChessBoard(node, { invokeAction, resolveValue }) {
     const state = states.get(node) ?? { selected: null };
     states.set(node, state);
 
-    const move = (from, to) => {
+    const move = async (from, to) => {
+      if (grid.inert) return;
       state.selected = null;
-      void invokeAction({ action: node.onMove, id: node.id }, { from, to });
+      const computer = board.querySelector(humanSide === "white"
+        ? ".kui-chess-player--black .kui-chess-player__side"
+        : ".kui-chess-player--white .kui-chess-player__side");
+      const side = computer.textContent;
+      grid.inert = true;
+      grid.setAttribute("aria-busy", "true");
+      computer.textContent = "Thinking…";
+      try {
+        await invokeAction({ action: node.onMove, id: node.id }, { from, to });
+      } finally {
+        grid.inert = false;
+        grid.removeAttribute("aria-busy");
+        computer.textContent = side;
+      }
     };
 
     const squares = new Map();
@@ -124,12 +208,15 @@ function renderChessBoard(node, { invokeAction, resolveValue }) {
         grid.append(squareButton);
       }
     }
-    board.append(playerStrip("black", humanSide, moves, node.pieceAssets), grid,
-                 playerStrip("white", humanSide, moves, node.pieceAssets));
+    const opponentLabel = resolveValue("$chess.opponentLabel");
+    board.append(playerStrip("black", humanSide, moves, node.pieceAssets, opponentLabel), grid,
+                 playerStrip("white", humanSide, moves, node.pieceAssets, opponentLabel));
     if (animateComputerMove) {
       animateMove(grid, squares.get(lastMove.to), node.pieceAssets, lastMove, position?.[lastMove.to]);
     }
-  return board;
+  const game = element("div", "kui-chess-game");
+  game.append(board, renderMoveLog(moves, humanSide, opponentLabel, registerCleanup));
+  return game;
 }
 
 function animateMove(grid, destination, pieceAssets, move, destinationPiece) {

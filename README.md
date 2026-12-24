@@ -197,6 +197,27 @@ python -m pip install -r examples\chess\requirements.txt
 python -m examples.chess.chess
 ```
 
+Under **Game setup**, adjust **Computer Elo (approx.)** and select **Start new game**.
+After a win, press **+** once for a 50-point increase. The computer's player strip
+shows the current setting. **Reset** keeps the current game's strength, colour
+and time limit.
+
+| Practice target | Opponent | Playing style |
+| --- | --- | --- |
+| 500 | Beginner | Original single-move scoring |
+| 900 | Casual | Checks your next reply |
+| 1200 | Club (default) | Searches deeper and follows exchanges |
+| 1500 | Strong | Searches for up to two seconds per move |
+
+These estimates have no calibration against rated players. Between targets, each
+step increases the chance of using the stronger search on each move. Thinking
+time counts against the computer's clock.
+
+The **Move log** shows White and Black side by side in standard algebraic notation.
+It highlights the latest move and follows the board when you undo. **Copy moves**
+copies the numbered sequence, player colours and computer setting for review.
+Copy before resetting or starting another game to keep a record.
+
 See [the Chess architecture](examples/chess/architecture.md) for the control and host boundaries.
 
 `kui_server.py` starts the KUI application; `kui_service/` separates the HTTP API,

@@ -18,6 +18,8 @@ from urllib.request import Request, urlopen
 if __name__ == "__main__":
     example_directory = Path(__file__).resolve().parent
     sys.path = [item for item in sys.path if Path(item or ".").resolve() != example_directory]
+    if not __package__:
+        sys.path.insert(0, str(example_directory.parents[1]))
 
 try:
     import chess
@@ -28,16 +30,11 @@ except ModuleNotFoundError as exc:
     ) from exc
 
 
-APP_ID = "chess"
+from examples.chess import opponent
+
+
+APP_ID     = "chess"
 DEFINITION = Path(__file__).with_name("chess.json")
-PIECE_VALUE = {
-    chess.PAWN:   100,
-    chess.KNIGHT: 320,
-    chess.BISHOP: 330,
-    chess.ROOK:   500,
-    chess.QUEEN:  900,
-    chess.KING:   20_000,
-}
 
 
 class ChessGame:
@@ -45,26 +42,33 @@ class ChessGame:
         self.lock        = threading.Lock()
         self.last_move   = None
         self.move_number = 0
-        self.new_game(minutes, chess.WHITE)
+        self.new_game(minutes, chess.WHITE, opponent.DEFAULT)
 
-    def new_game(self, minutes, human_side):
+    def new_game(self, minutes, human_side, strength=None):
+        if strength is None:
+            strength = self.strength
+        strength = opponent.rating_for(strength)
         minutes = max(1, min(60, int(minutes)))
-        self.board = chess.Board()
+        self.strength        = strength
+        self.board           = chess.Board()
         self.initial_seconds = minutes * 60
-        self.remaining = {chess.WHITE: self.initial_seconds, chess.BLACK: self.initial_seconds}
-        self.human_side = human_side
-        self.computer_side = not human_side
-        self.started_at = time.monotonic()
-        self.last_move = None
+        self.remaining       = {chess.WHITE: self.initial_seconds, chess.BLACK: self.initial_seconds}
+        self.fractions       = {chess.WHITE: 0.0, chess.BLACK: 0.0}
+        self.human_side      = human_side
+        self.computer_side   = not human_side
+        self.started_at      = time.monotonic()
+        self.last_move       = None
         self.play_computer_turn()
 
     def settle_clock(self):
         if self.started_at is None or self.board.is_game_over():
             return
-        active = self.board.turn
-        elapsed = max(0, int(time.monotonic() - self.started_at))
-        self.remaining[active] = max(0, self.remaining[active] - elapsed)
-        self.started_at = time.monotonic()
+        active  = self.board.turn
+        now     = time.monotonic()
+        elapsed = self.fractions[active] + max(0, now - self.started_at)
+        self.fractions[active] = elapsed - int(elapsed)
+        self.remaining[active] = max(0, self.remaining[active] - int(elapsed))
+        self.started_at = now
 
     def model(self):
         self.settle_clock()
@@ -72,6 +76,7 @@ class ChessGame:
         for square, piece in self.board.piece_map().items():
             position[chess.square_name(square)] = ("w" if piece.color else "b") + piece.symbol().lower()
         outcome = self.board.outcome(claim_draw=True)
+        finished = outcome is not None or self.remaining[self.board.turn] == 0
         if outcome:
             status = "Draw" if outcome.winner is None else f"{'White' if outcome.winner else 'Black'} wins"
         elif self.remaining[self.board.turn] == 0:
@@ -79,7 +84,7 @@ class ChessGame:
         else:
             status = f"{'White' if self.board.turn else 'Black'} to move"
         legal_moves = {}
-        if self.board.turn == self.human_side and not self.board.is_game_over():
+        if self.board.turn == self.human_side and not finished:
             for move in self.board.legal_moves:
                 source = chess.square_name(move.from_square)
                 legal_moves.setdefault(source, set()).add(chess.square_name(move.to_square))
@@ -88,6 +93,8 @@ class ChessGame:
                 "position": position,
                 "turn": "white" if self.board.turn else "black",
                 "humanSide": "white" if self.human_side else "black",
+                "strength": self.strength,
+                "opponentLabel": self.opponent_label(),
                 "lastMove": self.last_move,
                 "legalMoves": {source: sorted(targets) for source, targets in legal_moves.items()},
                 "status": status,
@@ -95,11 +102,15 @@ class ChessGame:
                 "clock": {
                     "white": self.remaining[chess.WHITE],
                     "black": self.remaining[chess.BLACK],
-                    "active": None if self.started_at is None or self.board.is_game_over() else ("white" if self.board.turn else "black"),
+                    "active": None if finished else ("white" if self.board.turn else "black"),
                     "startedAt": int(time.time() * 1000),
                 },
             }
         }
+
+    def opponent_label(self):
+        name = next((key for key, rating in opponent.RATINGS.items() if rating == self.strength), "")
+        return f"{name} ~{self.strength} Elo".strip()
 
     def _history(self):
         replay = chess.Board()
@@ -113,6 +124,8 @@ class ChessGame:
         if not isinstance(source, str) or not isinstance(target, str):
             raise ValueError("A move needs source and destination squares.")
         self.settle_clock()
+        if self.remaining[self.board.turn] == 0:
+            raise ValueError("The game ended on time.")
         try:
             move = chess.Move.from_uci(f"{source}{target}")
         except ValueError as exc:
@@ -134,10 +147,10 @@ class ChessGame:
     def play_computer_turn(self):
         if self.board.turn != self.computer_side or self.board.is_game_over():
             return None
-        choices = list(self.board.legal_moves)
-        if not choices:
+        move = opponent.choose_move(self.board, opponent.level_for(self.strength))
+        self.settle_clock()
+        if self.remaining[self.computer_side] == 0:
             return None
-        move = max(choices, key=self.move_score)
         notation = self.board.san(move)
         self._record_move(move, self.board.piece_at(move.from_square), computer=True)
         self.board.push(move)
@@ -153,20 +166,6 @@ class ChessGame:
             "piece": ("w" if piece.color else "b") + piece.symbol().lower(),
             "computer": computer,
         }
-
-    def move_score(self, move):
-        captured = self.board.piece_at(move.to_square)
-        if captured is None and self.board.is_en_passant(move):
-            captured = chess.Piece(chess.PAWN, not self.board.turn)
-        score = PIECE_VALUE.get(captured.piece_type, 0) if captured else 0
-        score += PIECE_VALUE.get(move.promotion, 0)
-        self.board.push(move)
-        if self.board.is_checkmate():
-            score += 100_000
-        elif self.board.is_check():
-            score += 25
-        self.board.pop()
-        return score, move.uci()
 
     def undo(self):
         if not self.board.move_stack:
@@ -194,8 +193,9 @@ def handle_event(event, game):
             message = f"Played {notation}."
         elif action == "chess.new":
             human_side = chess.WHITE if event["values"].get("playAsWhite", True) else chess.BLACK
-            game.new_game(event["values"].get("minutes", 5), human_side)
-            message = f"New game ready. You play {'White' if human_side else 'Black'}."
+            values = event["values"]
+            game.new_game(values.get("minutes", 5), human_side, values.get("strength", game.strength))
+            message = f"You play {'White' if human_side else 'Black'} against {game.opponent_label()}."
         elif action == "chess.reset":
             game.new_game(game.initial_seconds // 60, game.human_side)
             message = "Board and clock reset."

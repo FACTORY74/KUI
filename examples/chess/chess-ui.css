@@ -79,17 +79,89 @@ body:has(.kui-chess-extension:not([hidden])) {
   overflow: auto;
 }
 
-.kui-row:has(> .kui-chess-board) {
+.kui-chess-game {
+  display: contents;
+}
+
+.kui-row:has(> .kui-chess-game) {
   /* The grid and both player strips use 130.8% of the inner board width. */
   --board-width: calc(100cqh / 1.308 / .954);
   --sidebar: 220px;
-  grid-template-columns: minmax(0, 1fr) var(--sidebar);
+  --log-width: 216px;
+  grid-template-columns: minmax(0, 1fr) var(--log-width) var(--sidebar);
   align-items: start;
-  width: min(100%, calc(min(1000px, var(--board-width)) + var(--sidebar) + var(--kui-layout-spacing)));
+  width: min(100%, calc(min(1000px, var(--board-width)) + var(--log-width) + var(--sidebar) + 2 * var(--kui-layout-spacing)));
   margin-inline: auto;
 }
 
-@media (width > 780px) {
+.kui-chess-log {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: min(100cqh, 1248px);
+  background: var(--kui-surface);
+  border: 1px solid var(--kui-border);
+}
+
+.kui-chess-log__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--kui-space-2);
+}
+
+.kui-chess-log h2 {
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+.kui-chess-log__scroll {
+  overflow: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.kui-chess-log table {
+  width: 100%;
+  border-spacing: 0;
+  table-layout: fixed;
+}
+
+.kui-chess-log thead {
+  position: sticky;
+  top: 0;
+  background: var(--kui-surface-raised);
+}
+
+.kui-chess-log th,
+.kui-chess-log td {
+  padding: 6px 2px;
+  text-align: center;
+}
+
+.kui-chess-log th:first-child {
+  width: 4ch;
+  color: var(--kui-text-muted);
+  font-weight: normal;
+}
+
+.kui-chess-log thead span {
+  display: block;
+  font-size: 10px;
+  color: var(--kui-text-muted);
+}
+
+.kui-chess-log tbody tr:nth-child(even) {
+  background: var(--kui-surface-raised);
+}
+
+.kui-chess-log td[aria-current] {
+  color: var(--kui-accent);
+  background: color-mix(in srgb, var(--kui-accent) 12%, transparent);
+  font-weight: bold;
+}
+
+@media (width > 900px) {
   .kui-chess-extension .kui-row > .kui-stack {
     max-height: 100cqh;
     overflow: auto;
@@ -222,14 +294,20 @@ body:has(.kui-chess-extension:not([hidden])) {
   font-variant-numeric: tabular-nums;
 }
 
-@media (max-width: 780px) {
-  .kui-row:has(> .kui-chess-board) {
+@media (max-width: 900px) {
+  .kui-row:has(> .kui-chess-game) {
     grid-template-columns: minmax(0, 1fr);
     width: 100%;
   }
 
   .kui-chess-board {
     width: min(100%, 720px, var(--board-width));
+    margin-inline: auto;
+  }
+
+  .kui-chess-log {
+    width: min(100%, 720px);
+    height: min(300px, 60cqh);
     margin-inline: auto;
   }
 }

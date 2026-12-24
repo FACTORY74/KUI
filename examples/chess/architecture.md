@@ -19,11 +19,18 @@ and computer-move animation. The clock owns its presentation and local countdown
 
 `examples/chess/chess.py` owns `python-chess`, legal move validation, SAN notation,
 promotion to queen, the move stack, authoritative clock accounting, game reset, and
-the application callback. The clock setup includes a `Play as White` switch; the
-opponent plays the other colour. `python-chess` supplies legal moves for the built-in
-lightweight opponent, which prioritises mate, captures, promotion and check. It is not
-a full analysis engine. The example installs `python-chess` under its current package
-name, `chess`. The KUI server remains dependency-free.
+the application callback. Game setup selects the human colour and opponent strength.
+The example installs `python-chess` under its current package name, `chess`.
+The KUI server remains dependency-free.
+
+`opponent.py` keeps the original single-move scoring for Beginner. Higher levels
+use iterative deepening with alpha-beta pruning and evaluate material, development,
+pawn advancement and king position. Club and Strong extend the search through
+captures, promotions and check evasions. If the time budget expires, the computer
+plays the best move from the last completed depth. The Elo estimates are for
+practice and have no external calibration. Between the four named targets, each
+move uses one of the two adjacent search levels with probability proportional to
+the selected rating's distance from the opposite target.
 
 The game service also publishes legal destinations for the active human side. The
 extension uses that view data to enable only legal source pieces and destinations;
@@ -53,5 +60,5 @@ clock or event stream for multiplayer play.
 Squares are buttons in a labelled grid. A player can click a source square and then a
 destination square, so dragging is never required. The initial implementation covers
 standard legal moves through `python-chess`, auto-promotes pawns to queens, and reports
-game outcomes. It is a local two-player example: it has no engine, persistence,
-network opponent, or reconnect protocol.
+game outcomes. The opponent runs locally. Games have no persistence, network
+opponent or reconnect protocol.
