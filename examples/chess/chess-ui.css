@@ -1,8 +1,51 @@
 .kui-chess-board {
-  width: min(100%, calc(100dvh + 90px));
-  max-width: 900px;
-  border: 1px solid var(--kui-border-strong);
-  background: var(--kui-surface);
+  container-type: inline-size;
+  width: 100%;
+  padding: 0 2.3%;
+  border: 1px solid #30413f;
+  border-radius: 4% / 3.2%;
+  background: linear-gradient(115deg, #1c2423, #111f20 75%, #172324);
+  box-shadow: 0 8px 24px #0003;
+}
+
+.kui-chess-player {
+  --player: #ffa582;
+  display: flex;
+  align-items: center;
+  height: 15.4cqw;
+  gap: 2.2cqw;
+  padding: 0 1.2cqw 0 .4cqw;
+  color: var(--player);
+  font: 700 5.8cqw/1.08 "Segoe UI", sans-serif;
+}
+
+.kui-chess-player--white {
+  --player: #a0f4e5;
+}
+
+.kui-chess-player__avatar {
+  width: 10.5cqw;
+  border-radius: 11%;
+  background: linear-gradient(140deg, #ffffff36, #0001), var(--player);
+}
+
+.kui-chess-player__name {
+  margin-right: auto;
+  color: #fffbed;
+}
+
+.kui-chess-player__side {
+  display: block;
+  margin-top: .9cqw;
+  color: var(--player);
+  font-size: max(9px, 2.4cqw);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.kui-chess-player__number {
+  font-size: 3.4cqw;
+  color: #a3b4b1;
 }
 
 .kui-chess-board__grid {
@@ -11,41 +54,46 @@
   grid-template-columns: repeat(8, minmax(0, 1fr));
   grid-template-rows: repeat(8, minmax(0, 1fr));
   aspect-ratio: 1;
-}
-
-.kui-row:has(> .kui-chess-board) {
-  grid-template-columns: minmax(0, 1fr) 220px;
-  align-items: start;
-  height: 100%;
-  max-width: 1240px;
-  margin-inline: auto;
+  box-shadow: 0 0 0 2px #080f10, 0 2px 5px #0008;
 }
 
 body:has(.kui-chess-extension:not([hidden])) {
   display: grid;
   height: 100dvh;
   grid-template-rows: auto auto minmax(0, 1fr);
-  overflow: hidden;
 }
 
-body:has(.kui-chess-extension:not([hidden])) #kui-root,
-body:has(.kui-chess-extension:not([hidden])) .kui-shell {
-  min-height: 0;
+.kui-chess-extension,
+.kui-chess-extension .kui-shell {
   height: 100%;
+  min-height: 0;
 }
 
-body:has(.kui-chess-extension:not([hidden])) .kui-shell {
+.kui-chess-extension .kui-shell {
   grid-template-rows: auto minmax(0, 1fr);
 }
 
 .kui-chess-extension .kui-page {
-  min-height: 0;
-  overflow: hidden;
+  position: relative;
+  container-type: size;
+  overflow: auto;
 }
 
-.kui-chess-extension .kui-page > .kui-page__content {
-  height: 100%;
-  grid-template-rows: auto minmax(0, 1fr);
+.kui-row:has(> .kui-chess-board) {
+  /* The grid and both player strips use 130.8% of the inner board width. */
+  --board-width: calc(100cqh / 1.308 / .954);
+  --sidebar: 220px;
+  grid-template-columns: minmax(0, 1fr) var(--sidebar);
+  align-items: start;
+  width: min(100%, calc(min(1000px, var(--board-width)) + var(--sidebar) + var(--kui-layout-spacing)));
+  margin-inline: auto;
+}
+
+@media (width > 780px) {
+  .kui-chess-extension .kui-row > .kui-stack {
+    max-height: 100cqh;
+    overflow: auto;
+  }
 }
 
 .kui-chess-board__square {
@@ -53,19 +101,30 @@ body:has(.kui-chess-extension:not([hidden])) .kui-shell {
   display: grid;
   min-width: 0;
   min-height: 0;
-  padding: 2px;
+  padding: 0;
   place-items: center;
   border: 0;
-  background: color-mix(in srgb, var(--kui-accent) 11%, var(--kui-surface));
+  background: #f2ead6;
+  color: #496f66;
   cursor: grab;
 }
 
 .kui-chess-board__square.is-dark {
-  background: color-mix(in srgb, var(--kui-accent) 32%, var(--kui-surface));
+  background: #588d83;
+  color: #f2ebd3;
 }
 
-.kui-chess-board__square:focus-visible,
+.kui-chess-board__square.is-last-move,
 .kui-chess-board__square.is-selected {
+  background: #ffeda1;
+  color: #665526;
+}
+
+.kui-chess-board__square.is-dark:is(.is-last-move, .is-selected) {
+  background: #fbd783;
+}
+
+.kui-chess-board__square:focus-visible {
   z-index: 1;
   outline: 2px solid var(--kui-warning);
   outline-offset: -2px;
@@ -75,9 +134,16 @@ body:has(.kui-chess-extension:not([hidden])) .kui-shell {
   cursor: default;
 }
 
+.kui-chess-board__piece,
+.kui-chess-board__move-piece {
+  filter: drop-shadow(.15cqw .36cqw .22cqw #090e1766);
+}
+
 .kui-chess-board__piece {
-  width: 92%;
-  height: 92%;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   cursor: grab;
   touch-action: none;
   user-select: none;
@@ -102,8 +168,8 @@ body:has(.kui-chess-extension:not([hidden])) .kui-shell {
 .kui-chess-board__move-piece {
   position: absolute;
   z-index: 2;
-  width: 11.5%;
-  height: 11.5%;
+  width: 12.5%;
+  height: 12.5%;
   pointer-events: none;
   transition: left 1s ease-in-out, top 1s ease-in-out;
 }
@@ -111,19 +177,18 @@ body:has(.kui-chess-extension:not([hidden])) .kui-shell {
 .kui-chess-board__rank,
 .kui-chess-board__file {
   position: absolute;
-  color: var(--kui-text-dim);
-  font-size: 9px;
-  line-height: 1;
+  font: 700 max(7px, 1.85cqw)/1 "Segoe UI", sans-serif;
+  pointer-events: none;
 }
 
 .kui-chess-board__rank {
-  top: 4px;
-  left: 4px;
+  top: 3%;
+  left: 5%;
 }
 
 .kui-chess-board__file {
-  right: 4px;
-  bottom: 4px;
+  right: 3%;
+  bottom: 3%;
 }
 
 .kui-chess-clock {
@@ -158,24 +223,13 @@ body:has(.kui-chess-extension:not([hidden])) .kui-shell {
 }
 
 @media (max-width: 780px) {
-  body:has(.kui-chess-extension:not([hidden])) {
-    display: block;
-    height: auto;
-    overflow: auto;
-  }
-
-  body:has(.kui-chess-extension:not([hidden])) #kui-root,
-  body:has(.kui-chess-extension:not([hidden])) .kui-shell {
-    height: auto;
-  }
-
   .kui-row:has(> .kui-chess-board) {
     grid-template-columns: minmax(0, 1fr);
-    height: auto;
+    width: 100%;
   }
 
   .kui-chess-board {
-    width: min(100%, 720px);
+    width: min(100%, 720px, var(--board-width));
     margin-inline: auto;
   }
 }

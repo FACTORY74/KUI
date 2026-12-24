@@ -3,9 +3,9 @@
   "name": "KUI Chess",
   "actions": ["chess.move", "chess.new", "chess.reset", "chess.undo"],
   "uiExtension": {
-    "module": "/examples/chess/chess-ui.js",
+    "module": "/examples/chess/chess-ui-v2.js",
     "controls": {
-      "chessBoard": { "properties": ["label", "position", "turn", "humanSide", "lastMove", "legalMoves", "onMove", "pieceAssets", "disabled"] },
+      "chessBoard": { "properties": ["label", "position", "turn", "humanSide", "lastMove", "history", "legalMoves", "onMove", "pieceAssets", "disabled"] },
       "chessClock": { "properties": ["label", "clock"] }
     }
   },
@@ -15,7 +15,7 @@
     "id": "game",
     "chrome": "minimal",
     "title": "",
-    "subtitle": "DRAG A PIECE OR SELECT A SOURCE AND DESTINATION",
+    "subtitle": "",
     "children": [
       {
         "type": "row",
@@ -30,6 +30,7 @@
             "turn": "$chess.turn",
             "humanSide": "$chess.humanSide",
             "lastMove": "$chess.lastMove",
+            "history": "$chess.history",
             "legalMoves": "$chess.legalMoves",
             "onMove": "chess.move",
             "pieceAssets": "/examples/chess/assets"
@@ -54,7 +55,7 @@
                   ]
                 }]
               },
-              { "type": "metric", "id": "turn", "label": "GAME STATUS", "value": "$chess.status", "detail": "$chess.history" },
+              { "type": "metric", "id": "turn", "label": "GAME STATUS", "value": "$chess.status", "detail": "Click or drag a piece" },
               {
                 "type": "controlRow",
                 "id": "game-actions",

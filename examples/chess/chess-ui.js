@@ -11,7 +11,7 @@ export const workspaceClass = "kui-chess-extension";
 
 export const controls = Object.freeze({
   chessBoard: {
-    properties: ["label", "position", "turn", "humanSide", "lastMove", "legalMoves", "onMove", "pieceAssets", "disabled"],
+    properties: ["label", "position", "turn", "humanSide", "lastMove", "history", "legalMoves", "onMove", "pieceAssets", "disabled"],
     render:     renderChessBoard,
     validate:   validateChessBoard
   },
@@ -35,11 +35,31 @@ function validateChessClock(node, path, { errors }) {
   if (typeof node.label !== "string" || !node.label.trim()) errors.push(`${path}.label must be text.`);
 }
 
+function playerStrip(colour, humanSide, moves, assets) {
+  const strip  = element("div", "kui-chess-player kui-chess-player--" + colour);
+  const avatar = element("img", "kui-chess-player__avatar");
+  const name   = element("div", "kui-chess-player__name", colour === humanSide ? "You" : "Computer");
+  const side   = colour === "white" ? 0 : 1;
+  const index  = moves.length - (moves.length % 2 === side ? 2 : 1);
+  avatar.src = pieceAssetUrl(assets, colour[0] + "n");
+  avatar.alt = "";
+  name.append(element("span", "kui-chess-player__side", colour));
+  strip.append(avatar, name);
+  if (index >= 0) {
+    const number = Math.floor(index / 2) + 1;
+    strip.append(element("span", "kui-chess-player__number", number + (side ? "..." : ".")),
+                 element("strong", "kui-chess-player__move", moves[index]));
+  }
+  return strip;
+}
+
 function renderChessBoard(node, { invokeAction, resolveValue }) {
     const position = resolveValue(node.position);
     const humanSide = resolveValue(node.humanSide);
     const turn = resolveValue(node.turn);
     const lastMove = resolveValue(node.lastMove);
+    const history  = resolveValue(node.history);
+    const moves    = history && history !== "No moves yet" ? history.split(" ") : [];
     const legalMoves = resolveValue(node.legalMoves) ?? {};
     const disabled = Boolean(resolveValue(node.disabled)) || (humanSide && turn !== humanSide);
     const previousMoveId = animationStates.get(node.id);
@@ -71,6 +91,7 @@ function renderChessBoard(node, { invokeAction, resolveValue }) {
         squareButton.disabled = disabled;
         squareButton.draggable = false;
         squareButton.classList.toggle("is-dark", (files.indexOf(file) + rank) % 2 === 1);
+        squareButton.classList.toggle("is-last-move", square === lastMove?.from || square === lastMove?.to);
         squareButton.classList.toggle("is-selected", state.selected === square);
         squareButton.dataset.square = square;
         squareButton.setAttribute("role", "gridcell");
@@ -81,7 +102,7 @@ function renderChessBoard(node, { invokeAction, resolveValue }) {
         if (piece && !isAnimationDestination) {
           const image = document.createElement("img");
           image.className = "kui-chess-board__piece";
-          image.src = `${node.pieceAssets}/${piece[0] === "w" ? "white" : "black"}_${pieceNames[piece[1]]}.svg`;
+          image.src = pieceAssetUrl(node.pieceAssets, piece);
           image.alt = "";
           image.draggable = false;
           if (!disabled && legalMoves[square]?.length) enablePieceDrag(image, square, board, state, move);
@@ -103,7 +124,8 @@ function renderChessBoard(node, { invokeAction, resolveValue }) {
         grid.append(squareButton);
       }
     }
-    board.append(grid);
+    board.append(playerStrip("black", humanSide, moves, node.pieceAssets), grid,
+                 playerStrip("white", humanSide, moves, node.pieceAssets));
     if (animateComputerMove) {
       animateMove(grid, squares.get(lastMove.to), node.pieceAssets, lastMove, position?.[lastMove.to]);
     }
@@ -123,13 +145,13 @@ function animateMove(grid, destination, pieceAssets, move, destinationPiece) {
   movingPiece.src = pieceAssetUrl(pieceAssets, move.piece);
   movingPiece.alt = "";
   movingPiece.draggable = false;
-  movingPiece.style.left = `${fromFile * 12.5 + 0.5}%`;
-  movingPiece.style.top = `${fromRank * 12.5 + 0.5}%`;
+  movingPiece.style.left = `${fromFile * 12.5}%`;
+  movingPiece.style.top = `${fromRank * 12.5}%`;
   grid.append(movingPiece);
 
   window.requestAnimationFrame(() => {
-    movingPiece.style.left = `${toFile * 12.5 + 0.5}%`;
-    movingPiece.style.top = `${toRank * 12.5 + 0.5}%`;
+    movingPiece.style.left = `${toFile * 12.5}%`;
+    movingPiece.style.top = `${toRank * 12.5}%`;
   });
   window.setTimeout(() => {
     movingPiece.remove();

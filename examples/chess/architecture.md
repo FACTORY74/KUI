@@ -11,7 +11,9 @@ not an alternate implementation of the shell or a reason to add chess rules to K
 KUI owns only generic workspace services: declarative layout, data binding, named
 actions, pointer events, extension loading, and local static assets. This example
 declares two app-owned controls in `uiExtension`, then loads their renderer and styles
-from `examples/chess/chess-ui.js` and `examples/chess/chess-ui.css`. The board owns
+through `examples/chess/chess-ui-v2.js`. This entry point gives the board with move
+history a separate module URL for tabs that already loaded the earlier board.
+The renderer and styles live in `chess-ui.js` and `chess-ui.css`. The board owns
 the chess coordinate system, piece names, asset mapping, drag/drop, click-to-move,
 and computer-move animation. The clock owns its presentation and local countdown.
 
